@@ -1,6 +1,6 @@
 # JKS Sketch
 
-Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.3 on a real job sketch | Blocked: none | Updated: 2026-11-27
+Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.5 on a real job sketch | Blocked: none | Updated: 2026-12-02
 
 Re-enters a hand-drawn field sketch as a clean, dimensioned plan with computed
 areas. One self-contained file, `sketch.html`: open it in Edge or Chrome
@@ -24,7 +24,7 @@ format and decimals, what area labels show, the area library); *Underlay*
 areas.json, and page setup: paper, orientation, scale, smallest text, image
 dpi, area table); *Print*; Help.
 
-**Version.** The version (now 1.4, 2026-11-27) shows next to the name, in
+**Version.** The version (now 1.5, 2026-12-02) shows next to the name, in
 Help, at the foot of every exported page, in saved sketches (`saved_with`)
 and in `areas.json` (`generator`), so a shared copy can be told apart. It's
 `APP_VERSION` near the top of the script; bump it with each release.
@@ -91,7 +91,7 @@ Up is north on the page. Several commands can go on one line: `R40 D28 L40 C`.
 | Backspace on empty line | remove the last wall |
 | Esc | cancel the area being drawn / clear selection |
 | Ctrl+Z / Ctrl+Y | undo / redo |
-| `100` → | number-pad drawing: click the start, type `100`, press → and the wall is drawn with its `100'` label; the cursor moves to its end and the command line clears for the next length. Backspace on an empty line undoes the last wall. Enter on an empty line does nothing, so a double Enter can't close the shape |
+| `100` → | number-pad drawing: click the start, type `100`, press → for its direction, then Enter: the wall is drawn with its `100'` label, the cursor moves to its end and the command line clears for the next length. Before Enter, another length and an arrow along the same line adds to the wall or takes some back: `140` → `40` ← Enter draws one 100 wall (typed, `R140 L40` does the same). An arrow with no new length turns the waiting wall; a turn onto the other axis waits for Enter (one wall per Enter). Backspace on an empty line undoes the last wall. Enter on an empty line does nothing, so a double Enter can't close the shape |
 | Arrows (empty line) | nudge the selection one grid step; Shift ×10 |
 | Ctrl+A / Ctrl+C / Ctrl+V | select all shown / copy / paste |
 | Shift+click, drag on empty space | add to the selection / fence-select (Select tool) |
@@ -438,7 +438,7 @@ again each time the page is opened.
 
 - With *Draw* on and a start corner clicked, each measurement taken with the
   DISTO's own button lands in the command line as the next wall's length. Press
-  an arrow for its direction, exactly as with a typed length. A new reading
+  an arrow for its direction and Enter to draw it, exactly as with a typed length. A new reading
   replaces one still waiting for its arrow; after a direction letter typed
   first (`R`), it completes it (`R12.5`).
 - *A reading ▸ draws the wall straight on*: each measurement is drawn at once

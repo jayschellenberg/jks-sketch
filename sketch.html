@@ -382,7 +382,7 @@
     <tr><td><code>mR10</code> <code>mU4</code> <code>m3@45</code></td><td>Move the start point without drawing — e.g. a garage that starts 10 ft along the house wall.</td></tr>
     <tr><td><code>C</code> or <b>A</b></td><td>Close back to the start. <b>A</b> (on an empty line) is auto-close: when a straight close would cut a diagonal across the building the shape started and ended on, it closes along that building's walls instead. The status bar reports the closing wall so a sketch that doesn't close is caught.</td></tr>
     <tr><td><code>E</code></td><td>End as an open line (a fence, a lot line, a wall that is not a room).</td></tr>
-    <tr><td><code>100</code> <b>→</b></td><td>Number-pad drawing: click the start, type a length, press an arrow and the wall is drawn that way; the cursor moves to its end and the line clears for the next length. Backspace on an empty line undoes the last wall. Enter on an empty line does nothing, so a double Enter can't close the shape.</td></tr>
+    <tr><td><code>100</code> <b>→</b></td><td>Number-pad drawing: click the start, type a length, press an arrow for its direction, then Enter to draw the wall; the cursor moves to its end and the line clears for the next length. Before Enter, another length and an arrow along the same line adds to the wall or takes some back: <code>140</code> → <code>40</code> ← Enter draws one 100 wall (typed, <code>R140 L40</code> does the same). An arrow with no new length turns the waiting wall. Backspace on an empty line undoes the last wall. Enter on an empty line does nothing, so a double Enter can't close the shape.</td></tr>
     <tr><td><b>Backspace</b> on an empty line</td><td>Remove the last wall.</td></tr>
     <tr><td><b>Esc</b></td><td>Cancel the area being drawn / clear the selection.</td></tr>
     <tr><td><b>Ctrl+Z</b> / <b>Ctrl+Y</b></td><td>Undo / redo.</td></tr>
@@ -412,7 +412,7 @@
   <h3>DISTO laser</h3>
   <p><b>Laser ▸ Connect DISTO…</b> (Edge or Chrome, Bluetooth on, the DISTO awake with its Bluetooth on) lists the DISTO; pick it. No
   Windows pairing is needed. With <b>Draw</b> on and a start corner clicked, each measurement taken with the DISTO's own button lands in
-  the command line as the next wall's length: press an arrow for its direction, as with a typed length. A new reading replaces one still
+  the command line as the next wall's length: press an arrow for its direction and Enter to draw it, as with a typed length. A new reading replaces one still
   waiting for its arrow. Set <b>A reading</b> to <i>draws the wall straight on</i> and each measurement is drawn at once along the line of
   the wall before (the first wall still needs its arrow); Backspace takes a wall back. <b>Round to</b> rounds each reading in the drawing's
   units. A reading taken at any other time is shown in the status bar and not used. The menu's name turns green while connected.</p>
@@ -610,7 +610,7 @@ const FT_TO_M = 0.3048;
 const EPS = 1e-6;
 // Shown in the toolbar, in Help, at the foot of every exported page and in
 // saved files, so a shared copy can be told apart. Bump with each release.
-const APP_VERSION = "1.4", APP_DATE = "2026-11-27";
+const APP_VERSION = "1.5", APP_DATE = "2026-12-02";
 const AUTOSAVE_KEY = "jks-sketch-autosave-v1";
 // Besides the current sketch, the last few sketches are kept in the browser so
 // starting a new one (or a mistake) can't lose unsaved work: Recover lists them.
@@ -1064,8 +1064,19 @@ function parseLine(line) {
     if (sh) { if (sh.err) return { err: sh.err }; ops.push(...sh.ops); continue; }
     const r = parseToken(tok);
     if (r.err) return { err: r.err };
+    // Straight lengths along one line make one wall: R140 L40 is a 100 wall,
+    // R100 R40 a 140 one (add up part measurements, or take some back).
+    const q = ops[ops.length - 1];
+    if (r.op === "seg" && !r.rise && q && q.op === "seg" && !q.rise && q.typed &&
+        Math.abs(q.dx * r.dy - q.dy * r.dx) < 1e-6 * Math.hypot(q.dx, q.dy) * Math.hypot(r.dx, r.dy)) {
+      q.dx += r.dx; q.dy += r.dy;
+      continue;
+    }
+    if (r.op === "seg") r.typed = true;
     ops.push(r);
   }
+  if (ops.some(o => o.op === "seg" && o.typed && Math.hypot(o.dx, o.dy) < EPS))
+    return { err: "Those lengths cancel out: there is no wall left to draw." };
   return { ops };
 }
 // A segment as a token that reproduces it exactly.
@@ -3283,7 +3294,7 @@ function submitCmd(line) {
   ghost = [];
   if (res.err) { status(res.err, "bad"); return render(); }
   cmd.value = "";
-  status(res.msg || (draw ? `${draw.points.length - 1} wall(s). Next wall: a length and an arrow. A closes the shape. Backspace undoes a wall.` : ""), res.msg ? "ok" : "");
+  status(res.msg || (draw ? `${draw.points.length - 1} wall(s). Next wall: a length, an arrow, then Enter. A closes the shape. Backspace undoes a wall.` : ""), res.msg ? "ok" : "");
   renderPanel();
   if ($("autoFit").checked) fit(); else render();
 }
@@ -3298,25 +3309,35 @@ cmd.addEventListener("keydown", e => {
     // under the cursor (the same as clicking there).
     // Not right after a wall drawn by length + arrow, though: an Enter typed
     // out of habit then would add a wall to wherever the mouse happens to sit.
-    if (!line && keyedWall) { keyedWall = null; return status(draw ? "Next wall: a length and an arrow. A closes the shape." : "", ""); }
+    if (!line && keyedWall) { keyedWall = null; return status(draw ? "Next wall: a length, an arrow, then Enter. A closes the shape." : "", ""); }
     if (!line && draw && hover && tool === "draw") { lockCorner(hover.pt); renderPanel(); return render(); }
-    if (!line) return status(draw ? "Type the next wall (a length, then an arrow), or press A to close the shape." : "", "");
+    if (!line) return status(draw ? "Type the next wall (a length, an arrow, then Enter), or press A to close the shape." : "", "");
     submitCmd(line);
+    // An Enter repeated out of habit must not lock a corner under the mouse.
+    keyedWall = cmd.value ? null : (lastMouse || [NaN, NaN]).slice();
   } else if (ARROW_DIR[e.key] && !e.ctrlKey && !e.altKey) {
-    // Number pad drawing: type a length and press an arrow: the
-    // wall is drawn that way at once (25.5 then → draws R25.5), the cursor moves
-    // to its end and the command line clears for the next length. A wall typed
-    // with its letter (R25.5) and not yet drawn is turned by the arrow instead.
-    const toks = cmd.value.trim().split(/\s+/), last = toks[toks.length - 1] || "";
+    // Number pad drawing: type a length and press an arrow for its direction.
+    // The wall shows as a preview and is drawn on Enter. Before Enter, another
+    // length and an arrow along the same line adds to it or takes some back
+    // (140 → 40 ← Enter draws one 100 wall). An arrow with no new length turns
+    // the wall instead. A turn onto the other axis waits for Enter: one wall
+    // per Enter.
+    const toks = cmd.value.trim().split(/\s+/), last = toks[toks.length - 1] || "", d = ARROW_DIR[e.key];
     if (!cmd.value.trim()) return;
-    let m;
-    if (parseLen(last) > 0) toks[toks.length - 1] = ARROW_DIR[e.key] + last;
-    else if ((m = last.match(/^([UDLR])([^UDLR~@]+)$/i)) && parseLen(m[2]) > 0) toks[toks.length - 1] = ARROW_DIR[e.key] + m[2];
+    let m, len;
+    if (parseLen(last) > 0) len = last;
+    else if ((m = last.match(/^([UDLR])([^UDLR~@]+)$/i)) && parseLen(m[2]) > 0) len = m[2];
     else return;
     e.preventDefault(); e.stopPropagation();
-    cmd.value = toks.join(" ");
-    submitCmd(cmd.value);   // draws it and clears the line (left as typed if it can't be drawn)
-    keyedWall = cmd.value ? null : (lastMouse || [NaN, NaN]).slice();
+    const prev = toks.length > 1 && toks[toks.length - 2].match(/^([UDLR])[^UDLR~@]+$/i);
+    const across = c => /[LR]/i.test(c);
+    if (prev && across(prev[1]) !== across(d))
+      return status("One wall at a time: press Enter to draw this wall, then key the turn.", "bad");
+    toks[toks.length - 1] = d + len;
+    cmd.value = toks.join(" ") + " ";
+    cmd.dispatchEvent(new Event("input"));
+    if (!cmd.classList.contains("bad"))
+      status("Enter draws the wall. Another length and an arrow along the same line adds to it or takes some back.");
   } else if ((e.key === "a" || e.key === "A") && !cmd.value && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
     autoClose();
