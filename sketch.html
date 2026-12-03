@@ -58,6 +58,12 @@
   }
   button:hover { border-color: var(--accent); }
   button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  details.menu.on > summary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  details.menu.on > summary::after { color: #fff; }
+  /* The label size box: greyed until a label is selected (or the Label tool is on). */
+  #tSizeWrap { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); }
+  #tSizeWrap.lit { color: var(--ink); }
+  #tSize.lit { border-color: var(--accent); background: #eff6ff; font-weight: 600; }
   #stage { grid-area: stage; position: relative; overflow: hidden; background: #fff; }
   #svg { width: 100%; height: 100%; display: block; cursor: crosshair; user-select: none; }
   #svg.select { cursor: default; }
@@ -173,19 +179,15 @@
     <button id="tLabel" title="Label: click to place free text">Label</button>
     <input id="nLabel" type="text" list="labelList" placeholder="label text, e.g. Office" style="width:150px" hidden
       title="Text each click places. Leave blank to be asked each time.">
+    <label id="tSizeWrap" title="Text size of the selected label(s). With the Label tool on, the size of the next label placed">Size
+      <select id="tSize" disabled>
+        <option value="mixed" hidden>mixed</option><option>12</option><option>14</option><option>16</option><option>18</option><option>20</option>
+        <option>24</option><option>28</option><option>32</option><option>36</option><option>40</option><option>48</option>
+      </select></label>
     <button id="tOpening" title="Door / window: click a wall to place the opening chosen in the panel">Door/Window</button>
     <button id="tSymbol" title="Symbol: click to place the symbol chosen in the panel">Symbol</button>
     <button id="tMeasure" title="Measure: click two points for a dimension line (setbacks, spacing); Shift keeps it square">Measure</button>
     <button id="tTape" title="Tape: click a run of points for each leg and the total; click the start again to close it and read the area. Nothing is drawn on the plan">Tape</button>
-    <button id="tPhoto" title="Photo: click where a photo was taken and drag the way it faces">Photo</button>
-    <details class="menu" id="laserMenu"><summary title="Leica DISTO laser over Bluetooth: each measurement becomes the next wall's length">Laser</summary><div class="pop wide">
-      <button id="bLaser" title="Pick the DISTO from the list the browser shows (Edge or Chrome, with Bluetooth on)">Connect DISTO…</button>
-      <div class="prow"><span>A reading</span><select id="laserMode" title="What a measurement does while drawing">
-        <option value="fill">fills the length (then press an arrow)</option><option value="go">draws the wall straight on</option></select></div>
-      <div class="prow"><span>Round to</span><select id="laserRound" title="Round each reading, in the drawing's units">
-        <option value="0">as measured</option><option value="0.01">0.01</option><option value="0.1">0.1</option><option value="0.5">0.5</option><option value="1">1</option></select></div>
-      <div class="hint" id="laserState">Not connected.</div>
-    </div></details>
   </div>
   <div class="grp">
     <button id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
@@ -230,7 +232,17 @@
       <label title="On printed pages, give each part of a &quot;Combine as&quot; area its own size and its own row in the table. Off: the parts show their names and only the combined total is given. The screen always shows the parts."><input id="shParts" type="checkbox"> sizes of combined parts when printing</label>
       <button id="bLib" title="Area library: codes, labels, counts toward building area, default factors, fills">Area library…</button>
     </div></details>
-    <details class="menu"><summary>Underlay</summary><div class="pop">
+    <details class="menu" id="toolsMenu"><summary title="Photo markers, the DISTO laser and the underlay image">Tools</summary><div class="pop wide">
+      <div class="phead">Photos</div>
+      <button id="tPhoto" title="Photo: click where a photo was taken and drag the way it faces">Photo</button>
+      <div class="phead" title="Leica DISTO laser over Bluetooth: each measurement becomes the next wall's length">Laser (DISTO)</div>
+      <button id="bLaser" title="Pick the DISTO from the list the browser shows (Edge or Chrome, with Bluetooth on)">Connect DISTO…</button>
+      <div class="prow"><span>A reading</span><select id="laserMode" title="What a measurement does while drawing">
+        <option value="fill">fills the length (then press an arrow)</option><option value="go">draws the wall straight on</option></select></div>
+      <div class="prow"><span>Round to</span><select id="laserRound" title="Round each reading, in the drawing's units">
+        <option value="0">as measured</option><option value="0.01">0.01</option><option value="0.1">0.1</option><option value="0.5">0.5</option><option value="1">1</option></select></div>
+      <div class="hint" id="laserState">Not connected.</div>
+      <div class="phead">Underlay image</div>
       <button id="bImg" title="Load a photo or scan of the hand sketch to trace over">Load image…</button>
       <button id="tCalib" title="Click two points on the image a known distance apart">Calibrate</button>
       <button id="tMoveU" title="Drag the image into place">Move</button>
@@ -410,7 +422,7 @@
   mirror with their area and never change an area. Click a symbol in the palette, then click the plan to place it (keep clicking
   for more). Symbols are drawn at real size; select one to rotate it (⟲ ⟳ or any angle) or resize it.</p>
   <h3>DISTO laser</h3>
-  <p><b>Laser ▸ Connect DISTO…</b> (Edge or Chrome, Bluetooth on, the DISTO awake with its Bluetooth on) lists the DISTO; pick it. No
+  <p><b>Tools ▸ Connect DISTO…</b> (Edge or Chrome, Bluetooth on, the DISTO awake with its Bluetooth on) lists the DISTO; pick it. No
   Windows pairing is needed. With <b>Draw</b> on and a start corner clicked, each measurement taken with the DISTO's own button lands in
   the command line as the next wall's length: press an arrow for its direction and Enter to draw it, as with a typed length. A new reading replaces one still
   waiting for its arrow. Set <b>A reading</b> to <i>draws the wall straight on</i> and each measurement is drawn at once along the line of
@@ -420,7 +432,7 @@
   <p><b>Measure</b>: click one point, then another, for a dimension line (setbacks, spacing between buildings, apron depth); Shift keeps it
   square. Give it a label (e.g. Setback) under Selected. <b>Tape</b> checks a distance without drawing anything: click a run of points
   for each leg and the running total (Shift keeps a leg square, Backspace takes a point back); Enter or a double-click ends it, and
-  clicking the start again closes it and reads the area. Ctrl+C copies the result; Esc clears it. <b>Photo</b>: click where a photo was taken and drag the way the camera faced;
+  clicking the start again closes it and reads the area. Ctrl+C copies the result; Esc clears it. <b>Tools ▸ Photo</b>: click where a photo was taken and drag the way the camera faced;
   markers number themselves (change the number under Selected) and are listed with their facing in <code>areas.json</code>.</p>
   <h3>Site improvements and coverage</h3>
   <p>Draw paving, gravel and landscaping in the <b>Asphalt paving</b>, <b>Concrete paving</b>, <b>Gravel</b> and <b>Landscaped</b>
@@ -453,7 +465,8 @@
   table and <code>areas.json</code>.</p>
   <h3>Levels, library, labels</h3>
   <p>Settings live in the toolbar's menus: <b>File</b>, <b>Edit</b>, <b>View</b> (units, dimensions, label contents, area library),
-  <b>Underlay</b> and <b>Export</b> (formats and page setup). <b>Show</b> picks one level: the others are hidden, new areas go on that level, and SVG/PNG/Print export just that level.
+  <b>Tools</b> (Photo, the DISTO laser, the underlay image) and <b>Export</b> (formats and page setup). A label's text size: select it and pick
+  from the <b>Size</b> box beside the Label button (several labels selected: all of them; with the Label tool on: the next ones too). <b>Show</b> picks one level: the others are hidden, new areas go on that level, and SVG/PNG/Print export just that level.
   <b>Library…</b> edits the area categories (code, label, counts toward building area, default factor, fill). <b>Label</b> chooses
   what each area's label shows. <b>Interior / fence line</b> is a category for lines that aren't measured; an open line (<code>E</code>)
   becomes one. With the <b>Label</b> tool on, a text box beside its button lets each click place that text. <b>Grid snap</b> (View menu)
@@ -2476,6 +2489,7 @@ function siteLines(t) {
 }
 const coverageText = t => t.coverage === null ? "" : `Site coverage ${fmtNum(t.coverage * 100, 1)}%`;
 function renderPanel() {
+  syncLabelSize();
   const it = findSel();
   $("selNone").hidden = !!it;
   $("selArea").hidden = !(it && sel.kind === "area");
@@ -3141,7 +3155,7 @@ const LASER_KEY = "jks-sketch-laser-v1";
 let laser = null;   // { device } while connected
 function laserUi(msg) {
   const name = laser ? laser.device.name || "DISTO" : "";
-  $("laserMenu").classList.toggle("live", !!laser);
+  $("toolsMenu").classList.toggle("live", !!laser);
   $("bLaser").textContent = laser ? "Disconnect " + name : "Connect DISTO…";
   $("laserState").textContent = msg || (laser ? `Connected to ${name}. Measure with the DISTO's own button.` : "Not connected.");
 }
@@ -3173,7 +3187,7 @@ async function laserConnect() {
     device.addEventListener("gattserverdisconnected", () => {
       if (!laser || laser.device !== device) return;
       laser = null; laserUi();
-      status("DISTO disconnected (asleep, switched off or out of range). Connect it again from the Laser menu.", "bad");
+      status("DISTO disconnected (asleep, switched off or out of range). Connect it again from the Tools menu.", "bad");
     });
     laser = { device }; laserUi();
     status(`${device.name || "DISTO"} connected. With Draw on and a start corner clicked, each measurement becomes the next wall's length.`, "ok");
@@ -3229,6 +3243,8 @@ function setTool(t) {
     ["tCalib", "calib"], ["tMoveU", "moveU"]])
     $(id).classList.toggle("on", k === t);
   for (const b of document.querySelectorAll("#symGrid button")) b.classList.toggle("on", t === "symbol" && b.dataset.sym === curSym);
+  $("toolsMenu").classList.toggle("on", ["photo", "calib", "moveU"].includes(t));
+  syncLabelSize();
   if (t === "opening") {
     const h = parseFloat($("oHeight").value);
     status(`Click a wall to place a ${OPENINGS[$("oKind").value].label.toLowerCase()}, ${fmtLen(parseFloat($("oWidth").value) || 0)} wide${h > 0 ? ` × ${fmtLen(h)} high` : ""}.`);
@@ -3642,7 +3658,7 @@ svg.addEventListener("mousedown", e => {
     if (!text) text = (prompt("Label text (or type it in the box beside the Label button to place it with one click):") || "").trim();
     if (text) {
       pushHistory();
-      const p = snapPoint(w).pt, l = { id: S.nextId++, x: p[0], y: p[1], text, size: 12, level: viewLevel || undefined, page: curPage };
+      const p = snapPoint(w).pt, l = { id: S.nextId++, x: p[0], y: p[1], text, size: labelSize, level: viewLevel || undefined, page: curPage };
       S.labels.push(l); setSel({ kind: "label", id: l.id }); rememberLabel(text); commit();
     }
   } else if (tool === "opening") {
@@ -3872,6 +3888,33 @@ onSelEdit("sCeil", (a, el) => {
 }, "change");
 onSelEdit("lText", (l, el) => l.text = el.value);
 onSelEdit("lSize", (l, el) => l.size = Math.max(12, Math.min(48, +el.value || 12)));
+// The Size box in the top row: lit while labels are selected (it sets their
+// size, all of them at once) or while the Label tool is on (the next label's size).
+let labelSize = 12;
+const pickedLabels = () => pickedItems().filter(x => x.kind === "label").map(x => x.it);
+function syncLabelSize() {
+  const el = $("tSize"), ls = pickedLabels(), on = ls.length > 0 || tool === "label";
+  el.disabled = !on; el.classList.toggle("lit", on); $("tSizeWrap").classList.toggle("lit", on);
+  if (document.activeElement === el) return;
+  const sizes = [...new Set(ls.length ? ls.map(l => l.size || 12) : [labelSize])];
+  if (sizes.length > 1) { el.value = "mixed"; return; }
+  const v = String(sizes[0]);
+  if (![...el.options].some(o => o.value === v)) {
+    const o = new Option(v, v), after = [...el.options].find(o2 => o2.value !== "mixed" && +o2.value > +v);
+    el.insertBefore(o, after || null);
+  }
+  el.value = v;
+}
+$("tSize").addEventListener("change", () => {
+  const v = Math.max(12, Math.min(48, parseFloat($("tSize").value) || 12)), ls = pickedLabels();
+  // With the Label tool on, the size is also kept for the labels still to come.
+  if (tool === "label") labelSize = v;
+  if (ls.length) {
+    pushHistory(); for (const l of ls) l.size = v; commit();
+    status(`${ls.length > 1 ? ls.length + " labels" : "Label"} set to size ${v}${tool === "label" ? "; new labels will be too" : ""}.`, "ok");
+  } else { status(`New labels will be size ${v}.`, "ok"); }
+  $("tSize").blur(); cmd.focus();
+});
 onSelEdit("lBold", (l, el) => { l.bold = el.checked; delete el.dataset.dirty; }, "change");
 onSelEdit("lRot", (l, el) => { const v = parseFloat(el.value); if (isFinite(v)) l.rot = v; });
 $("northRot").addEventListener("change", () => { const v = parseFloat($("northRot").value); pushHistory(); S.northRot = isFinite(v) ? ((v % 360) + 360) % 360 : 0; commit(); });

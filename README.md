@@ -16,11 +16,12 @@ Licence: MIT (see `LICENSE`).
 ## Toolbar
 
 One row on a laptop screen. Always visible: *File* menu (New, Open, Recover, Versions)
-and *Save*; the tools (Draw, Select, Label, Door/Window, Symbol, Measure,
-Tape, Photo) and the *Laser* menu (DISTO); Undo, Redo, the *Edit* menu (select all, copy, paste, delete, rotate),
+and *Save*; the tools (Draw, Select, Label and its *Size* box, Door/Window,
+Symbol, Measure, Tape); Undo, Redo, the *Edit* menu (select all, copy, paste, delete, rotate),
 *Fit* and *auto*; the page and level being shown; *View* (units, dimension
-format and decimals, what area labels show, the area library); *Underlay*
-(load, calibrate, move, opacity, rotation, remove); *Export* (SVG, PNG, JPG,
+format and decimals, what area labels show, the area library); *Tools*
+(the less used ones: the Photo tool, the DISTO laser, and the underlay image:
+load, calibrate, move, opacity, rotation, remove); *Export* (SVG, PNG, JPG,
 areas.json, and page setup: paper, orientation, scale, smallest text, image
 dpi, area table); *Print*; Help.
 
@@ -211,8 +212,11 @@ labels.
 **Labels (free text).** The *Label* tool places text anywhere: type it in
 the box that appears beside the *Label* button (it offers common room names
 and the ones you've used) and each click places it, or leave that empty and type when asked.
-Double-click a label to change its text; under *Selected* set its size, bold
-and angle (or turn it with `[` `]`).
+Double-click a label to change its text. Its text size: select it and the
+*Size* box beside the *Label* button lights up; pick a size there. With several
+labels selected it sets them all. With the Label tool on, the box sets the size
+of the labels still to place too. Under *Selected* set its size, bold and angle
+(or turn it with `[` `]`).
 
 **North.** The page's north arrow (top right, on screen and on every page)
 points where *View ▸ North points* says, in degrees counter-clockwise from up,
@@ -333,7 +337,7 @@ distance around. Ctrl+C copies the result as text
 (`Measured 40' + 28' + 40' + 28' = 136' around, area 1,120 sf`); Esc clears
 it. A tape run is never saved, printed or exported.
 
-**Photo markers.** The *Photo* tool: click where a photo was taken and drag
+**Photo markers.** The *Photo* tool (*Tools ▸ Photo*): click where a photo was taken and drag
 the way the camera faced. Markers number themselves 1, 2, 3… (change a number
 under *Selected*), print at the minimum text size, and are listed with their
 compass facing in `areas.json` as `photos`.
@@ -433,7 +437,7 @@ chosen *paper* and orientation less a 0.4" margin, or *Report figure*
 
 ## DISTO laser input
 
-*Laser ▸ Connect DISTO…* links a Leica DISTO over Web Bluetooth (Edge or
+*Tools ▸ Connect DISTO…* links a Leica DISTO over Web Bluetooth (Edge or
 Chrome, Bluetooth on, the DISTO awake with its own Bluetooth on). The browser
 lists the DISTO; pick it. No Windows pairing is needed, and the choice is asked
 again each time the page is opened.
@@ -452,7 +456,7 @@ again each time the page is opened.
 - A reading is shown in the status bar and not used when Draw isn't on, no
   start corner is set, Help or a dialog is open, or a panel field is being
   edited.
-- The *Laser* menu's name turns green while connected. If the DISTO sleeps or
+- The *Tools* menu's name turns green while connected. If the DISTO sleeps or
   goes out of range the status bar says so; connect again from the menu.
 
 The app only listens to the DISTO's distance value and never writes to the
