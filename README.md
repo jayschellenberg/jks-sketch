@@ -1,6 +1,6 @@
 # JKS Sketch
 
-Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.5 on a real job sketch | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.6 on a real job sketch | Blocked: none | Updated: 2026-12-03
 
 Re-enters a hand-drawn field sketch as a clean, dimensioned plan with computed
 areas. One self-contained file, `sketch.html`: open it in Edge or Chrome
@@ -25,7 +25,7 @@ load, calibrate, move, opacity, rotation, remove); *Export* (SVG, PNG, JPG,
 areas.json, and page setup: paper, orientation, scale, smallest text, image
 dpi, area table); *Print*; Help.
 
-**Version.** The version (now 1.5, 2026-12-02) shows next to the name, in
+**Version.** The version (now 1.6, 2026-12-03) shows next to the name, in
 Help, at the foot of every exported page, in saved sketches (`saved_with`)
 and in `areas.json` (`generator`), so a shared copy can be told apart. It's
 `APP_VERSION` near the top of the script; bump it with each release.
@@ -187,12 +187,18 @@ the calculations footer, the printed table (`2 × 9'×10'`) and `areas.json`
 older sketches are grade-level doors.
 
 **Year built and ceiling height.** Select an area (a section) to note its year
-built and its ceiling height: one height, or several separated by commas
-(`16, 24'6`). They show on the plan under the area's name and size, one line
-each ("Built 1985", "Ceiling 16' / 24.5'"); untick *View ▸ details* to hide them. They also
-show in the area calculations, in a *Built / ceiling* column of the printed
-table (only when some section has them), and in `areas.json` (`year_built`,
-`ceiling_heights`). Ceiling heights convert with the drawing's units.
+built and its ceiling height. The ceiling height is free text, written as typed
+(`16' clear`, `14-18'`). They show on the plan on one line under the area's name
+and size, set off by a little space ("Built 1985 | Ceiling 16' clear"); untick
+*View ▸ details* to hide them. They also show in the area calculations, in a
+*Built / ceiling* column of the printed table (only when some section has them),
+and in `areas.json` (`year_built`, `ceiling`). Sketches from before 1.6 that hold
+numeric heights still show them; editing the box turns them into text.
+
+**Draw order.** Areas drawn later sit on top of earlier ones. To put one over
+another, select it and press *Bring to front* under Selected; *Send to back*
+puts it underneath. Several selected areas move together. A site is always
+drawn under everything. Undo reverses it.
 
 **Perimeters.** The *Areas* summary has a *Perim* column: each area's own
 perimeter, and on each "Combine as" total and each building level the
