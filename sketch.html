@@ -320,10 +320,12 @@
     <div class="row"><label for="sFactor">Factor</label><span><input id="sFactor" type="number" step="0.05" min="0" style="width:70px"> <span class="hint">net = base × factor</span></span></div>
     <div class="row"><label for="sNeg">Negative</label><span><input id="sNeg" type="checkbox"> <span class="hint">deducts (stairwell, atrium)</span></span></div>
     <div class="row"><label for="sYear">Year built</label><input id="sYear" type="text" inputmode="numeric" placeholder="e.g. 1985" style="width:90px"></div>
-    <div class="row"><label for="sCeil">Ceiling ht</label><input id="sCeil" type="text" placeholder="e.g. 18 or 16, 24'6" title="One height, or several separated by commas"></div>
+    <div class="row"><label for="sCeil">Ceiling ht</label><input id="sCeil" type="text" placeholder="e.g. 16' clear, 14-18'" title="Free text: written on the label as typed"></div>
     <div class="row"><label for="sStorage">Type</label><select id="sStorage" title="Unheated and covered areas are totalled apart from the main (heated) GBA"></select></div>
     <div class="row"><label for="sDims">Show dims</label><span><input id="sDims" type="checkbox"> <span class="hint">off for a shared wall</span></span></div>
     <div class="row"><label>Dims side</label><span><button id="sDimsSide" title="Put this area's dimensions on the other side of its walls (applies to every selected area)">Inside → outside</button></span></div>
+    <div class="row"><label>Order</label><span><button id="sFront" title="Draw the selected area(s) on top of the others">Bring to front</button>
+      <button id="sBack" title="Draw the selected area(s) under the others">Send to back</button></span></div>
     <div class="row"><label>Size</label><span id="sSize"></span></div>
     <label for="sVec" class="hint">Vectors from the first corner — edit a dimension and Apply:</label>
     <textarea id="sVec" spellcheck="false"></textarea>
@@ -460,9 +462,12 @@
   <p><b>Multi-storey buildings:</b> draw one floor plate, select any of its areas and set <b>Storeys</b> (it applies to the whole
   building). The plan shows the floor plate; the totals strip, table and <code>areas.json</code> add the floor plate and a
   GBA of floor plate × storeys (e.g. <i>GBA (3 storeys × same floor plate)</i>). Unheated and covered areas and footprint stay as drawn.</p>
-  <p>Select an area (a section) to note its <b>Year built</b> and <b>Ceiling ht</b>: one height, or several separated by commas
-  (<code>16, 24'6</code>). Tick <b>details</b> under Label to show them on the plan; they also appear in the calculations, the printed
+  <p>Select an area (a section) to note its <b>Year built</b> and <b>Ceiling ht</b>: free text, written as you type it
+  (<code>16' clear</code>, <code>14-18'</code>). Tick <b>details</b> under Label to show them on the plan; they also appear in the calculations, the printed
   table and <code>areas.json</code>.</p>
+  <h3>Draw order</h3>
+  <p>Areas drawn later sit on top. To put one over another, select it and press <b>Bring to front</b> under Selected
+  (<b>Send to back</b> puts it underneath). A site is always drawn under everything.</p>
   <h3>Levels, library, labels</h3>
   <p>Settings live in the toolbar's menus: <b>File</b>, <b>Edit</b>, <b>View</b> (units, dimensions, label contents, area library),
   <b>Tools</b> (Photo, the DISTO laser, the underlay image) and <b>Export</b> (formats and page setup). A label's text size: select it and pick
@@ -623,7 +628,7 @@ const FT_TO_M = 0.3048;
 const EPS = 1e-6;
 // Shown in the toolbar, in Help, at the foot of every exported page and in
 // saved files, so a shared copy can be told apart. Bump with each release.
-const APP_VERSION = "1.5", APP_DATE = "2026-12-02";
+const APP_VERSION = "1.6", APP_DATE = "2026-12-03";
 const AUTOSAVE_KEY = "jks-sketch-autosave-v1";
 // Besides the current sketch, the last few sketches are kept in the browser so
 // starting a new one (or a mistake) can't lose unsaved work: Recover lists them.
@@ -1916,8 +1921,9 @@ function labelLines(a, o, g) {
   if (sh.area && own && countOf(a) !== "display") lines.push({ t: isCalc(a) ? fmtArea(netAreaOf(a)) : fmtLen(perimeterOf(a)), fs: 11 * k, fill: "#374151" });
   const st = STORAGE[storageOf(a)].short;
   if (st) lines.push({ t: st, fs: 10 * k, fill: "#4b5563" });
-  const details = sh.info !== false ? [a.yearBuilt ? `Built ${a.yearBuilt}` : "", (a.ceilings || []).length ? `Ceiling ${fmtCeilings(a)}` : ""].filter(Boolean).join(" | ") : "";
-  if (details) lines.push({ t: details, fs: 10 * k, fill: "#4b5563" });
+  const details = sh.info !== false ? [a.yearBuilt ? `Built ${a.yearBuilt}` : "", fmtCeilings(a) ? `Ceiling ${fmtCeilings(a)}` : ""].filter(Boolean).join(" | ") : "";
+  // A little extra space above the details sets them off from the size.
+  if (details) lines.push({ t: details, fs: 10 * k, fill: "#4b5563", gap: 4 * k });
   if (sh.shared && own && sharesWalls(a))
     // On screen the exterior (outside) walls are added; the printed label stops at shared.
     lines.push({ t: `Perim ${fmtLen(perimeterOf(a))} · shared ${fmtLen(sharedPerimeterOf(a))}` +
@@ -1951,7 +1957,7 @@ function drawingCentre() {
 function labelBlock(a, T, o, g) {
   const lines = labelLines(a, o, g);
   if (!lines.length) return null;
-  const w = Math.max(...lines.map(l => textWidth(l.t, l.fs, l.bold))), h = lines.reduce((t, l) => t + l.fs * 1.25, 0);
+  const w = Math.max(...lines.map(l => textWidth(l.t, l.fs, l.bold))), h = lines.reduce((t, l) => t + l.fs * 1.25 + (l.gap || 0), 0);
   const [lx, ly] = T(...labelPos(a)), pad = 2 * (o.k || 1);
   if (!a.closed) return { lines, w, h, x: lx, y: ly, callout: false };
   const poly = outline(a).map(q => T(q[0], q[1]));
@@ -1995,7 +2001,7 @@ function labelSvg(L, o, hatched) {
   }
   let y = L.y - L.h / 2;
   for (const l of L.lines) {
-    y += l.fs * 1.25;
+    y += l.fs * 1.25 + (l.gap || 0);
     out.push(`<text x="${L.x.toFixed(1)}" y="${(y - l.fs * 0.3).toFixed(1)}" font-size="${l.fs}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif"` +
       `${l.bold ? ' font-weight="bold"' : ""} fill="${l.fill}"${halo}>${esc(l.t)}</text>`);
   }
@@ -2105,21 +2111,14 @@ function doorSizesText(list) {
 }
 
 // ---------------------------------------------------------------- year built and ceiling height
-// Each area (section) can note its year built (a.yearBuilt, a number) and one
-// or more ceiling heights (a.ceilings, in drawing units): "18", "16, 24'6".
-function parseCeilings(text) {
-  const parts = String(text).split(/[,;]/).map(s => s.trim()).filter(Boolean), out = [];
-  for (const p of parts) {
-    const v = parseLen(p.replace(/\s+/g, ""));
-    if (!(v > 0)) return { err: `Ceiling height "${p}" isn't a length (e.g. 18, 18'6, 16, 24).` };
-    out.push(round4(v));
-  }
-  return { list: out };
-}
-const fmtCeilings = a => (a.ceilings || []).map(fmtLen).join(" / ");
+// Each area (section) can note its year built (a.yearBuilt, a number) and its
+// ceiling height as free text (a.ceiling): "16' clear", "14-18'", "16' to joist".
+// Sketches saved before 1.6 hold numbers in a.ceilings (drawing units); they
+// still show, and become text the first time the box is edited.
+const fmtCeilings = a => typeof a.ceiling === "string" ? a.ceiling : (a.ceilings || []).map(fmtLen).join(" / ");
 function infoText(a) {
   return [STORAGE[storageOf(a)].short, a.yearBuilt ? `Built ${a.yearBuilt}` : "",
-    (a.ceilings || []).length ? `Ceiling ${fmtCeilings(a)}` : ""].filter(Boolean).join(" | ");
+    fmtCeilings(a) ? `Ceiling ${fmtCeilings(a)}` : ""].filter(Boolean).join(" | ");
 }
 
 // The nearest straight wall to a point (world), within tol: { a, wall, at, L }.
@@ -2523,7 +2522,7 @@ function renderPanel() {
     $("sNeg").checked = !!it.negative;
     $("sStorage").value = storageOf(it);
     if (document.activeElement !== $("sYear")) $("sYear").value = it.yearBuilt || "";
-    if (document.activeElement !== $("sCeil")) $("sCeil").value = (it.ceilings || []).map(v => fmtLen(v).replace(/'$/, "")).join(", ");
+    if (document.activeElement !== $("sCeil")) $("sCeil").value = fmtCeilings(it);
     const adj = factorOf(it) !== 1 || it.negative ? ` (base ${fmtArea(areaOf(it))})` : "";
     $("sSize").textContent = isCalc(it)
       ? `${fmtArea(netAreaOf(it))}${adj} · perimeter ${fmtLen(perimeterOf(it))}` +
@@ -2652,7 +2651,7 @@ function renderCalcs() {
         if (a.level && a.category !== "site") kv.unshift(["Level", esc(a.level)]);
         if (storageOf(a)) kv.push(["Type", STORAGE[storageOf(a)].label]);
         if (a.yearBuilt) kv.push(["Year built", a.yearBuilt]);
-        if ((a.ceilings || []).length) kv.push(["Ceiling", esc(fmtCeilings(a))]);
+        if (fmtCeilings(a)) kv.push(["Ceiling", esc(fmtCeilings(a))]);
         if (a.category !== "site" && !a.included && inTotals(a)) kv.push(["Building area", "not counted"]);
         if (!inTotals(a)) kv.push(["Totals", COUNT_MODES[countOf(a)] + " (not added)"]);
         // The working behind the base area, piece by piece, under it.
@@ -2760,7 +2759,7 @@ function exportSvg() {
     for (const a of list) rows.push([a.name, a.category === "site" ? "Site" : [a.building, a.level].filter(Boolean).join(" — "),
       CAT[a.category].label + calc(a), countOf(a) === "display" ? "—" : fmtArea(netAreaOf(a)),
       countOf(a) ? COUNT_MODES[countOf(a)].toLowerCase() : a.included && a.category !== "site" ? "yes" : "", false,
-      [a.yearBuilt ? `Built ${a.yearBuilt}` : "", (a.ceilings || []).length ? `Ceiling ${fmtCeilings(a)}` : "", STORAGE[storageOf(a)].short,
+      [a.yearBuilt ? `Built ${a.yearBuilt}` : "", fmtCeilings(a) ? `Ceiling ${fmtCeilings(a)}` : "", STORAGE[storageOf(a)].short,
         (S.show || {}).shared && sharesWalls(a) ? `Perim ${fmtLen(perimeterOf(a))}, shared ${fmtLen(sharedPerimeterOf(a))}` : ""].filter(Boolean).join(" | ")]);
     for (const g of groupsOf().values()) {
       if (!g.members.some(visible)) continue;
@@ -3074,7 +3073,7 @@ function areasJson() {
       area: both(netAreaOf(a)),
       type: { "": "heated", unheated: "unheated", covered: "covered" }[storageOf(a)],
       year_built: a.yearBuilt || null,
-      ceiling_heights: (a.ceilings || []).map(len),
+      ceiling: fmtCeilings(a) || null,
       openings: (a.openings || []).map(o => ({ kind: o.kind, kind_label: OPENINGS[o.kind].label, wall: o.wall + 1,
         width: len(o.width), height: o.height > 0 ? len(o.height) : null })),
       perimeter: len(perimeterOf(a)),
@@ -3900,6 +3899,20 @@ $("sDimsSide").onclick = () => {
   commit();
   status(`Dimensions ${out ? "outside" : "inside"} ${areas.length > 1 ? `${areas.length} areas` : "this area"}.`, "ok");
 };
+// Draw order: areas are drawn in list order, so the last one is on top (a site
+// is always drawn first, under everything). Front and Back move the selected
+// areas to the end or the start of the list, keeping their order among themselves.
+function restack(front) {
+  const picked = new Set(pickedItems().filter(x => x.kind === "area").map(x => x.it));
+  if (!picked.size) return;
+  pushHistory();
+  const rest = S.areas.filter(a => !picked.has(a)), sel = S.areas.filter(a => picked.has(a));
+  S.areas = front ? rest.concat(sel) : sel.concat(rest);
+  commit();
+  status(`${picked.size > 1 ? `${picked.size} areas` : "Area"} ${front ? "brought to the front" : "sent to the back"}.`, "ok");
+}
+$("sFront").onclick = () => restack(true);
+$("sBack").onclick = () => restack(false);
 onSelEdit("sFactor", (a, el) => { const v = parseFloat(el.value); if (v >= 0) a.factor = v; });
 onSelEdit("sNeg", (a, el) => { a.negative = el.checked; delete el.dataset.dirty; }, "change");
 onSelEdit("sYear", (a, el) => {
@@ -3912,9 +3925,9 @@ onSelEdit("sYear", (a, el) => {
 onSelEdit("sStorage", (a, el) => { delete el.dataset.dirty; if (el.value) a.storage = el.value; else delete a.storage; }, "change");
 onSelEdit("sCeil", (a, el) => {
   delete el.dataset.dirty;
-  const r = parseCeilings(el.value);
-  if (r.err) return status(r.err, "bad");
-  if (r.list.length) a.ceilings = r.list; else delete a.ceilings;
+  const t = el.value.trim();
+  delete a.ceilings;
+  if (t) a.ceiling = t; else delete a.ceiling;
 }, "change");
 onSelEdit("lText", (l, el) => l.text = el.value);
 onSelEdit("lSize", (l, el) => l.size = Math.max(12, Math.min(48, +el.value || 12)));
