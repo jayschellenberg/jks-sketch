@@ -64,7 +64,9 @@ and in `areas.json` (`generator`), so a shared copy can be told apart. It's
    toward building area" and the rest are under *Selected*.
 6. **Output**: *Save* (editable), *SVG*/*PNG*/*JPG*/*Print* (the plan), *areas.json* (the
    numbers). In Edge/Chrome a save dialog opens, so pick the job's `dropzone/`
-   folder directly.
+   folder directly. Save, the exports, *Open* and *Tools ▸ Load image* all
+   start in the folder of the last file saved or opened, even after the
+   browser is closed; if that folder is gone, the browser's own last folder.
 
 ## Command language
 

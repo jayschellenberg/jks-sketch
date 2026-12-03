@@ -490,7 +490,7 @@
   that size too; <b>dpi</b> sets the image resolution. A dimension too long for its wall at that size is shortened, or left off with a
   warning. SVG, PNG and JPG are of the page shown; <b>Print</b> (and Save as PDF) makes one sheet per page.
   The Sketch panel's <b>Notes</b> print at the foot of every page (by default the not-to-scale and for-illustration-only notes); clear them to leave them off. <b>areas.json</b> records every area with building, level, category and size in both sq ft and m². Each area in the <b>Area calculations</b> opens to its working: the rectangles, trapezoids, triangles and curved-wall segments its base area adds up from. <b>Export ▸ Copy area breakdown</b> copies that working for every area as text for the workfile; <code>areas.json</code> carries it as <code>breakdown</code>. File all of them into the
-  job's <code>dropzone/</code>.</p>
+  job's <code>dropzone/</code>. In Edge and Chrome, Save, the exports, Open and Load image start in the folder of the last file saved or opened.</p>
   <p><button id="bHelpClose">Close</button></p>
 </div>
 
@@ -3122,12 +3122,42 @@ function datedName() {
   const d = new Date(), two = n => String(n).padStart(2, "0");
   return `${baseName()}-${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}`;
 }
+// The last folder used: Save, Open and Load image start their dialogs in the
+// folder of the last file saved or opened (Edge/Chrome). The browser keeps that
+// file's handle (not its contents) in IndexedDB, so it lasts across restarts.
+let lastFile = null;
+const kvDb = () => new Promise((ok, no) => {
+  const r = indexedDB.open("jks-sketch", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("kv");
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+async function kvGet(k) {
+  const db = await kvDb();
+  return new Promise((ok, no) => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+}
+async function kvSet(k, v) {
+  const db = await kvDb();
+  return new Promise((ok, no) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); });
+}
+function rememberFolder(h) { lastFile = h; kvSet("lastFile", h).catch(() => {}); }
+try { if (window.indexedDB) kvGet("lastFile").then(h => { if (h && !lastFile) lastFile = h; }).catch(() => {}); } catch (e) {}
+// Run a file dialog starting in the last folder. If that folder is gone (moved,
+// renamed, Dropbox offline), it starts in the browser's own last folder instead.
+async function pickIn(picker, opts) {
+  opts = Object.assign({ id: "jks-sketch" }, opts);
+  if (lastFile) {
+    try { return await picker(Object.assign({}, opts, { startIn: lastFile })); }
+    catch (e) { if (e.name === "AbortError") throw e; }
+  }
+  return picker(opts);
+}
 // Edge/Chrome let you choose the folder (the job's dropzone); others download.
 async function saveFile(name, blob, desc, mime, ext) {
   if (window.showSaveFilePicker) {
     try {
-      const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: desc, accept: { [mime]: [ext] } }] });
+      const h = await pickIn(o => window.showSaveFilePicker(o), { suggestedName: name, types: [{ description: desc, accept: { [mime]: [ext] } }] });
       const w = await h.createWritable(); await w.write(blob); await w.close();
+      rememberFolder(h);
       status(`Saved ${h.name}.`, "ok");
       return true;
     } catch (e) {
@@ -4103,9 +4133,19 @@ $("bSave").onclick = async () => {
   if (!ok && added && list[list.length - 1] === added) list.pop();
   keepVersions();
 };
-$("bOpen").onclick = () => $("fOpen").click();
-$("fOpen").onchange = async () => {
-  const f = $("fOpen").files[0]; $("fOpen").value = ""; if (!f) return;
+// Open and Load image: in Edge/Chrome a file dialog that starts in the last
+// folder; elsewhere the plain file input (which can't choose where it starts).
+async function pickFile(input, desc, accept, then) {
+  if (!window.showOpenFilePicker) return input.click();
+  let h;
+  try { [h] = await pickIn(o => window.showOpenFilePicker(o), { types: [{ description: desc, accept }] }); }
+  catch (e) { if (e.name !== "AbortError") input.click(); return; }
+  rememberFolder(h);
+  then(await h.getFile());
+}
+$("bOpen").onclick = () => pickFile($("fOpen"), "JKS sketch", { "application/json": [".json"] }, openSketch);
+$("fOpen").onchange = () => { const f = $("fOpen").files[0]; $("fOpen").value = ""; if (f) openSketch(f); };
+async function openSketch(f) {
   try {
     const data = JSON.parse(await f.text());
     if (data.format !== "jks-sketch") throw new Error("not a JKS sketch file (areas.json is an output — open the .sketch.json)");
@@ -4119,10 +4159,10 @@ $("fOpen").onchange = async () => {
     verStore[S.uid] = vers; keepVersions();
     status(`Opened ${f.name}${vers.length > 1 ? ` (${vers.length} versions inside: File ▸ Versions)` : ""}.`, "ok");
   } catch (err) { status("Could not open: " + err.message, "bad"); }
-};
-$("bImg").onclick = () => $("fImg").click();
-$("fImg").onchange = () => {
-  const f = $("fImg").files[0]; $("fImg").value = ""; if (!f) return;
+}
+$("bImg").onclick = () => pickFile($("fImg"), "Image", { "image/*": [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"] }, loadUnderlay);
+$("fImg").onchange = () => { const f = $("fImg").files[0]; $("fImg").value = ""; if (f) loadUnderlay(f); };
+function loadUnderlay(f) {
   const rd = new FileReader();
   rd.onload = () => {
     const img = new Image();
@@ -4136,7 +4176,7 @@ $("fImg").onchange = () => {
     img.src = rd.result;
   };
   rd.readAsDataURL(f);
-};
+}
 $("uOpacity").oninput = () => { if (underlay) { underlay.opacity = $("uOpacity").value / 100; render(); } };
 $("uRot").oninput = () => { if (underlay) { underlay.rot = +$("uRot").value || 0; render(); } };
 $("bClearU").onclick = () => { underlay = null; if (tool === "calib" || tool === "moveU") setTool("draw"); render(); };
