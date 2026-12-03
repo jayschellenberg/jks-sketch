@@ -261,10 +261,10 @@
       <button id="bAreas" title="Areas for the job record">areas.json (all pages)</button>
       <button id="bWork" title="Copy each area's working (the rectangles, triangles and curves it adds up from) as text, to paste into the workfile">Copy area breakdown (text)</button>
       <div class="phead">Page setup (Print, PDF, PNG, JPG)</div>
-      <div class="prow"><span>Paper</span><span><select id="exPaper" title="Page size for Print, PNG and JPG"><option value="letter">Letter</option><option value="legal">Legal</option><option value="11in 17in">Tabloid</option><option value="A4">A4</option><option value="A3">A3</option><option value="fig" title="6.5 × 9 in, no margin: drops into a letter-size report at full size">Report figure</option></select>
+      <div class="prow"><span>Paper</span><span><select id="exPaper" title="Page size for Print, PNG and JPG"><option value="letter">Letter</option><option value="legal">Legal</option><option value="11in 17in">Tabloid</option><option value="A4">A4</option><option value="A3">A3</option><option value="fig" title="7.5 × 10 in, no margin: a letter page with 0.5 in margins all round">Report figure</option></select>
         <select id="exOrient" title="Orientation"><option value="portrait" selected>Portrait</option><option value="landscape">Landscape</option></select></span></div>
       <div class="prow"><span>Scale</span><label title="Print scale. Blank = fit the page"><span id="scaleLbl">1" =</span> <input id="exScale" type="number" min="0" step="any" placeholder="fit" style="width:60px"><span id="scaleUnit">'</span></label></div>
-      <div class="prow"><span>Smallest text</span><label title="Smallest text on the finished page, in points"><input id="exMinPt" type="number" min="12" max="36" step="0.5" value="12" style="width:54px"> pt</label></div>
+      <div class="prow"><span>Smallest text</span><label title="Smallest text on the finished page, in points"><input id="exMinPt" type="number" min="10" max="36" step="0.5" value="10" style="width:54px"> pt</label></div>
       <div class="prow"><span>Image dpi</span><select id="exDpi" title="Image resolution for PNG and JPG"><option value="150">150 dpi</option><option value="200">200 dpi</option><option value="300" selected>300 dpi</option></select></div>
       <div class="prow"><span>Under the plan</span><select id="exBottom" title="What's printed under the drawing">
         <option value="totals" selected>Totals</option><option value="table">Full area table</option><option value="none">Nothing</option></select></div>
@@ -486,11 +486,11 @@
   <p><b>Image…</b> loads a photo of the field sketch under the drawing. <b>Calibrate</b>: click both ends of a wall whose length you know, then type that length — the image is scaled to match. <b>Move</b> drags it into place; the ° box rotates it. The underlay is never exported.</p>
   <h3>Outputs</h3>
   <p><b>Save</b> writes an editable <code>.sketch.json</code>. <b>SVG</b>/<b>PNG</b>/<b>JPG</b>/<b>Print</b> give the clean plan for Schedule B.
-  Every export is a real page: the <b>paper</b> and orientation (less a 0.4" margin), or <b>Report figure</b> (6.5 × 9", no margin, to
-  drop into a letter-size report at full size). Leave the scale box blank and the plan, title and table are fitted to that page in
+  Every export is a real page: the <b>paper</b> and orientation (less a 0.4" margin), or <b>Report figure</b> (7.5 × 10", no margin: a letter page
+  with 0.5" margins all round). Leave the scale box blank and the plan, title and table are fitted to that page in
   both directions; or enter a scale (<code>1" = 10'</code>, or <code>1:100</code> in metres). <b>min … pt</b> is the smallest text on the
-  finished page (12 pt, and never less); everything else scales up from it. An area label that doesn't fit inside its
-  area becomes a callout (a box outside it with a leader line); drag it to move it. <b>Under the plan</b> (Export menu): <b>Totals</b>
+  finished page (10 pt, and never less); everything else scales up from it. An area label that doesn't fit inside its
+  area (clear of the dimensions along its walls) first tries its long lines broken in two; if it still doesn't fit it becomes a callout (a box outside it with a leader line); drag it to move it. <b>Under the plan</b> (Export menu): <b>Totals</b>
   (default: a short strip of GBA, unheated and covered areas, site, footprint, coverage and doors), the <b>Full area table</b>, or <b>Nothing</b>. Place a PNG or JPG at its true page size and its text is
   that size too; <b>dpi</b> sets the image resolution. A dimension too long for its wall at that size is shortened, or left off with a
   warning. SVG, PNG and JPG are of the page shown; <b>Print</b> (and Save as PDF) makes one sheet per page.
@@ -628,7 +628,7 @@ const FT_TO_M = 0.3048;
 const EPS = 1e-6;
 // Shown in the toolbar, in Help, at the foot of every exported page and in
 // saved files, so a shared copy can be told apart. Bump with each release.
-const APP_VERSION = "1.6", APP_DATE = "2026-12-03";
+const APP_VERSION = "1.7", APP_DATE = "2026-12-03";
 const AUTOSAVE_KEY = "jks-sketch-autosave-v1";
 // Besides the current sketch, the last few sketches are kept in the browser so
 // starting a new one (or a mistake) can't lose unsaved work: Recover lists them.
@@ -1954,16 +1954,43 @@ function drawingCentre() {
 // a callout: the block sits outside the area, away from the middle of the
 // drawing, with a leader line to a dot in the area. Dragging the label moves
 // the callout (a.labelOffset).
+// Before it becomes a callout, a label that's too wide tries again with its
+// long lines broken in two: first the name, then every line that can break
+// ("755 Henry" / "Ave"; "Built 1985" / "Ceiling 16'"). It also keeps clear of
+// the dimensions written inside the area's walls.
+function splitLine(l) {
+  const bar = l.t.indexOf(" | ");
+  let cut = null;
+  if (bar > 0) cut = [l.t.slice(0, bar), l.t.slice(bar + 3)];
+  else {
+    const sp = [...l.t.matchAll(/ /g)].map(m => m.index);
+    if (!sp.length) return null;
+    const mid = l.t.length / 2, i = sp.reduce((b, s) => Math.abs(s - mid) < Math.abs(b - mid) ? s : b);
+    cut = [l.t.slice(0, i), l.t.slice(i + 1)];
+  }
+  return [{ ...l, t: cut[0] }, { ...l, t: cut[1], gap: 0 }];
+}
+const blockSize = lines => ({ w: Math.max(...lines.map(l => textWidth(l.t, l.fs, l.bold))), h: lines.reduce((t, l) => t + l.fs * 1.25 + (l.gap || 0), 0) });
 function labelBlock(a, T, o, g) {
   const lines = labelLines(a, o, g);
   if (!lines.length) return null;
-  const w = Math.max(...lines.map(l => textWidth(l.t, l.fs, l.bold))), h = lines.reduce((t, l) => t + l.fs * 1.25 + (l.gap || 0), 0);
-  const [lx, ly] = T(...labelPos(a)), pad = 2 * (o.k || 1);
+  const { w, h } = blockSize(lines);
+  const [lx, ly] = T(...labelPos(a)), k = o.k || 1, pad = 2 * k;
   if (!a.closed) return { lines, w, h, x: lx, y: ly, callout: false };
   const poly = outline(a).map(q => T(q[0], q[1]));
-  const box = [[lx - w / 2 - pad, ly - h / 2 - pad], [lx + w / 2 + pad, ly - h / 2 - pad], [lx + w / 2 + pad, ly + h / 2 + pad], [lx - w / 2 - pad, ly + h / 2 + pad]];
-  const crosses = poly.some((q, i) => box.some((r, j) => segsTouch(q, poly[(i + 1) % poly.length], r, box[(j + 1) % 4])));
-  if (box.every(q => pointInPoly(q, poly)) && !crosses) return { lines, w, h, x: lx, y: ly, callout: false };
+  // Dimensions inside the walls take a band about 15 units deep along them.
+  const inset = pad + (o.dims && a.dims && !a.dimsOut ? 15 * k : 0);
+  const fits = (bw, bh) => {
+    const box = [[lx - bw / 2 - inset, ly - bh / 2 - inset], [lx + bw / 2 + inset, ly - bh / 2 - inset], [lx + bw / 2 + inset, ly + bh / 2 + inset], [lx - bw / 2 - inset, ly + bh / 2 + inset]];
+    const crosses = poly.some((q, i) => box.some((r, j) => segsTouch(q, poly[(i + 1) % poly.length], r, box[(j + 1) % 4])));
+    return box.every(q => pointInPoly(q, poly)) && !crosses;
+  };
+  const wrapAt = (ls, pick) => ls.flatMap((l, i) => (pick(l, i) && splitLine(l)) || [l]);
+  const tries = [lines, wrapAt(lines, (l, i) => i === 0 && l.bold), wrapAt(lines, l => textWidth(l.t, l.fs, l.bold) > 0)];
+  for (const ls of tries) {
+    const s = blockSize(ls);
+    if (fits(s.w, s.h)) return { lines: ls, w: s.w, h: s.h, x: lx, y: ly, callout: false };
+  }
   const cw = centroid(outline(a)), [ax, ay] = T(cw[0], cw[1]), b = bbox(poly);
   const cen = o.center ? T(...o.center) : [ax, ay + 1];
   let dx = ax - cen[0], dy = ay - cen[1];
@@ -2715,12 +2742,12 @@ function syncInfoFields() {
 // ---------------------------------------------------------------- exports
 // Every export is a real page laid out in points (1/72 in): the chosen paper
 // less its margins, or the report-figure size. Font sizes are therefore print
-// sizes. "Min text" is the smallest text on the page (12 pt, never less); all
+// sizes. "Min text" is the smallest text on the page (10 pt, never less); all
 // other text scales up from it. Without a scale the plan is fitted to what the
 // page has left after the title block and the table, in both directions, so a
 // sheet is always one page.
 const PT = 72;
-const PAPER = { letter: [8.5, 11], legal: [8.5, 14], "11in 17in": [11, 17], A4: [8.27, 11.69], A3: [11.69, 16.54], fig: [6.5, 9] };
+const PAPER = { letter: [8.5, 11], legal: [8.5, 14], "11in 17in": [11, 17], A4: [8.27, 11.69], A3: [11.69, 16.54], fig: [7.5, 10] };
 const PRINT_MARGIN = 0.4;
 const pageMargin = () => $("exPaper").value === "fig" ? 0 : PRINT_MARGIN;
 // The printable area of the chosen paper, in inches: [width, height].
@@ -2734,8 +2761,8 @@ function exportScale() {
   if (!(X > 0)) return null;
   return { X, zoom: S.units === "m" ? PT * 39.3701 / X : PT / X, text: S.units === "m" ? `Scale 1:${fmtNum(X, 2)}` : `Scale 1" = ${fmtNum(X, 2)}'` };
 }
-// Nothing on a finished page is smaller than 12 pt; the setting can only raise it.
-const MIN_TEXT_PT = 12;
+// Nothing on a finished page is smaller than 10 pt; the setting can only raise it.
+const MIN_TEXT_PT = 10;
 function minTextPt() { const v = parseFloat($("exMinPt").value); return v >= MIN_TEXT_PT && v <= 36 ? v : MIN_TEXT_PT; }
 let exportNotes = [];   // what the last export had to warn about
 function exportSvg() {
@@ -4102,7 +4129,7 @@ function resetSettings() {
   const set = (id, v) => { const el = $(id); if (el.type === "checkbox") el.checked = v; else el.value = v; };
   for (const [id, v] of [["nBuilding", "Building 1"], ["nLevel", "Main"], ["nCat", "main"], ["nGroup", ""], ["nStorage", ""],
     ["snap", "1"], ["nLabel", ""], ["oKind", "door"], ["units", "ft"], ["dimFmt", "dec"], ["dimDec", "1"], ["showDims", true],
-    ["exPaper", "letter"], ["exOrient", "portrait"], ["exScale", ""], ["exMinPt", "12"], ["exDpi", "300"], ["exBottom", "totals"],
+    ["exPaper", "letter"], ["exOrient", "portrait"], ["exScale", ""], ["exMinPt", "10"], ["exDpi", "300"], ["exBottom", "totals"],
     ["uOpacity", "40"], ["uRot", "0"]]) set(id, v);
   $("oWidth").value = openingDefault("door"); $("oHeight").value = openingHeightDefault("door");
   underlay = null; curSym = "stairs"; $("dwsBox").open = false; calcOpen.clear(); activeVertex = null; measureStart = null; tape = null;
@@ -4218,7 +4245,7 @@ for (const [id, type, ext, desc] of [["bPng", "image/png", ".png", "PNG image"],
   };
 // Copy this page as a PNG to the clipboard (at the chosen dpi), to paste into
 // a report or an email. Word sizes a pasted picture to fit the page; the
-// Report figure paper is already report width, so its text stays full size.
+// Report figure paper is 7.5" wide: in a report with 1" margins Word shrinks it to 6.5".
 async function copyPageImage() {
   if (!needAreas()) return;
   const s = exportSvg();

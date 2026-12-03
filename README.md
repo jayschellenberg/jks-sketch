@@ -1,6 +1,6 @@
 # JKS Sketch
 
-Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.6 on a real job sketch | Blocked: none | Updated: 2026-12-03
+Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.7 on a real job sketch | Blocked: none | Updated: 2026-12-03
 
 Re-enters a hand-drawn field sketch as a clean, dimensioned plan with computed
 areas. One self-contained file, `sketch.html`: open it in Edge or Chrome
@@ -25,7 +25,7 @@ load, calibrate, move, opacity, rotation, remove); *Export* (SVG, PNG, JPG,
 areas.json, and page setup: paper, orientation, scale, smallest text, image
 dpi, area table); *Print*; Help.
 
-**Version.** The version (now 1.6, 2026-12-03) shows next to the name, in
+**Version.** The version (now 1.7, 2026-12-03) shows next to the name, in
 Help, at the foot of every exported page, in saved sketches (`saved_with`)
 and in `areas.json` (`generator`), so a shared copy can be told apart. It's
 `APP_VERSION` near the top of the script; bump it with each release.
@@ -137,9 +137,11 @@ but never measured; an open line (`E`) becomes one unless it's a lot line.
 
 **Area labels and callouts.** Each area's label is its name (always bold),
 its size, its type if unheated or covered, and "Built 1985 | Ceiling 12' / 16'" on
-one line. When the label doesn't fit inside the area at that text size (a
-small area, or the plan scaled down to fit the page), it's drawn as a
-**callout**: a box outside the area with a leader line to a dot in it.
+one line. A label keeps clear of the dimensions written inside the area's
+walls. When it's too wide, it first tries its long lines broken in two (the
+name, as "755 Henry" / "Ave", then the Built | Ceiling line). When it still
+doesn't fit inside the area at that text size (a small area, or the plan
+scaled down to fit the page), it's drawn as a **callout**: a box outside the area with a leader line to a dot in it.
 Each callout takes the first direction (its own, then the other compass
 points) that keeps it on the page and clear of the plan and other callouts;
 on a page export the plan is made as large as it can be with every callout
@@ -353,7 +355,7 @@ compass facing in `areas.json` as `photos`.
 **New job.** *File ▸ New* starts clean: an empty sketch and every setting
 back to its starting value (Next area: Building 1 / Main / Main floor /
 heated; doors and windows; view and units; underlay; export: Letter,
-portrait, fit, 12 pt, 300 dpi, Totals). Kept: your saved area-library
+portrait, fit, 10 pt, 300 dpi, Totals). Kept: your saved area-library
 default, auto-fit, and anything copied, so it can be pasted into the new job.
 
 **Typing.** After clicking the start corner, just type: the click never takes
@@ -400,13 +402,13 @@ unheated.
 
 **Pages out: fit, text size, PDF, JPG.** Every export is a real page: the
 chosen *paper* and orientation less a 0.4" margin, or *Report figure*
-(6.5 × 9", no margin) to drop into a letter-size report at full size.
+(7.5 × 10", no margin): a letter page with 0.5" margins all round.
 
 - *Scale* blank: the plan, title block and table are fitted to the page in
   both directions, so a sheet is always one page. A scale (`1" = 10'`, or
   `1:100` in metres) draws at that size and warns when it won't fit.
-- Nothing on a finished page is smaller than **12 pt**: *Smallest text* starts
-  at 12 and can only be raised; dimensions, labels, door tags, the table and
+- Nothing on a finished page is smaller than **10 pt**: *Smallest text* starts
+  at 10 and can only be raised; dimensions, labels, door tags, the table and
   the title all scale up from it. On screen the sketch text uses the same
   proportions (nothing under 12 px).
 - Pages default to **portrait**. On a narrow page the title shrinks to fit
@@ -432,7 +434,8 @@ chosen *paper* and orientation less a 0.4" margin, or *Report figure*
   the page being shown.
 - *Export ▸ Copy page to clipboard* (Ctrl+Shift+C) copies the page as a
   picture to paste into Word, Outlook or an email. Word shrinks a pasted
-  picture to fit; use *Report figure* paper so its text stays full size.
+  picture to fit. *Report figure* is 7.5" wide, so in a report with 1" margins
+  Word shrinks it to 6.5" (its text to about 87%).
 
 ## Limits, on purpose
 
