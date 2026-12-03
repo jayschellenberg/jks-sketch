@@ -1,6 +1,6 @@
 # JKS Sketch
 
-Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.7 on a real job sketch | Blocked: none | Updated: 2026-12-03
+Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.8 on a real job sketch | Blocked: none | Updated: 2026-12-03
 
 Re-enters a hand-drawn field sketch as a clean, dimensioned plan with computed
 areas. One self-contained file, `sketch.html`: open it in Edge or Chrome
@@ -25,7 +25,7 @@ load, calibrate, move, opacity, rotation, remove); *Export* (SVG, PNG, JPG,
 areas.json, and page setup: paper, orientation, scale, smallest text, image
 dpi, area table); *Print*; Help.
 
-**Version.** The version (now 1.7, 2026-12-03) shows next to the name, in
+**Version.** The version (now 1.8, 2026-12-03) shows next to the name, in
 Help, at the foot of every exported page, in saved sketches (`saved_with`)
 and in `areas.json` (`generator`), so a shared copy can be told apart. It's
 `APP_VERSION` near the top of the script; bump it with each release.
@@ -47,6 +47,9 @@ and in `areas.json` (`generator`), so a shared copy can be told apart. It's
 3. **Next area**: choose building, level and category *before* drawing. The
    category sets the fill colour, the code, whether the area counts toward
    building area and its default factor. You can change all of it afterwards.
+   *Sketch* (title, address, file, notes) and *Next area* fold away: click the
+   heading. Folded, the heading shows the address or the building and level, and
+   the browser remembers which you left folded.
 4. **Draw**: click the starting corner. It snaps to an existing corner first, then
    to the grid (*Grid snap* in the View menu, 1 by default). Then type the walls into the command line and press Enter,
    or click the corners: the next wall follows the mouse (dashed, with its length), snapping to existing
@@ -427,9 +430,15 @@ gives the same page.
 - *Under the plan* (Export menu) chooses what's printed below the drawing.
   **Totals** (the default) is a short strip of the core figures, wrapping only
   when needed: GBA (heated when unheated or covered space is split out), the
-  unheated and covered areas, combined totals that differ from GBA, the level shown, site area,
-  site improvements, footprint and site coverage, then the dock and grade
-  doors by size (e.g. `Doors: 1 DK 9'×10', 1 GR 12'×14'`). The per-area
+  unheated and covered areas, areas left out of building area (a basement or
+  mezzanine) with their own sizes, combined totals that differ from GBA, the
+  level shown, site area, site improvements, and footprint and site coverage
+  when there's a site area, then the dock and grade
+  doors by size (e.g. `Doors: 1 DK 9'×10', 1 GR 12'×14'`). With several
+  buildings each is named with the area that makes its GBA, then a Total
+  GBA: name the buildings *Building 1*, *Building 2* and the areas by address
+  to get `Building 1: 755 Henry Ave 5,805 sf | … | Total GBA 17,945 sf`. A
+  building with nothing counted in its building area gets no GBA line. The per-area
   details are already on the plan. **Full area table** prints the table
   instead; **Nothing** leaves the space to the plan. The page notes run
   together as one paragraph.

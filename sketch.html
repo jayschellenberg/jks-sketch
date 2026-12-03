@@ -139,10 +139,11 @@
   #lib td input[data-f=label] { min-width: 170px; }
   #lib td input[type=number] { width: 64px; }
   #fence { fill: rgba(37,99,235,.08); stroke: #2563eb; stroke-dasharray: 4 3; }
-  #dwsBox > summary { list-style: none; cursor: pointer; }
-  #dwsBox > summary::-webkit-details-marker { display: none; }
-  #dwsBox > summary h3::before { content: "▸ "; }
-  #dwsBox[open] > summary h3::before { content: "▾ "; }
+  details.fold > summary { list-style: none; cursor: pointer; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary h3::before { content: "▸ "; }
+  details.fold[open] > summary h3::before { content: "▾ "; }
+  details.fold > summary h3 .hint { text-transform: none; font-weight: normal; letter-spacing: 0; }
   #symGrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 6px; }
   #symGrid button { padding: 2px; height: 42px; display: flex; align-items: center; justify-content: center; }
   #symGrid svg { width: 34px; height: 34px; }
@@ -277,22 +278,25 @@
 <div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg><div id="coords"></div></div>
 
 <aside>
-  <h3>Sketch</h3>
+  <details class="fold" id="sketchBox" open><summary title="Fold away once filled in"><h3>Sketch <span class="hint" id="sketchSum"></span></h3></summary>
   <div class="row"><label for="iTitle">Title</label><input id="iTitle" type="text"></div>
   <div class="row"><label for="iAddress">Address</label><input id="iAddress" type="text"></div>
   <div class="row"><label for="iCity">City</label><input id="iCity" type="text"></div>
   <div class="row"><label for="iFile">File no.</label><input id="iFile" type="text"></div>
   <div class="row"><label for="iNotes">Notes</label><textarea id="iNotes" rows="2" style="font-family:inherit;min-height:40px"
     title="Printed at the foot of every page, one line each. Clear it to leave the notes off."></textarea></div>
+  </details>
 
-  <h3>Next area</h3>
+  <details class="fold" id="nextBox" open><summary title="Building, level, category and type given to the next area you draw"><h3>Next area <span class="hint" id="nextSum"></span></h3></summary>
   <div class="row"><label for="nBuilding">Building</label><input id="nBuilding" type="text" value="Building 1"></div>
   <div class="row"><label for="nLevel">Level</label><input id="nLevel" type="text" value="Main"></div>
   <div class="row"><label for="nCat">Category</label><select id="nCat"></select></div>
   <div class="row"><label for="nGroup">Combine as</label><input id="nGroup" type="text" list="groupList" placeholder="blank = separate"></div>
   <div class="row"><label for="nStorage">Type</label><select id="nStorage" title="Unheated and covered areas are totalled apart from the main (heated) GBA"></select></div>
+  <div class="hint">Given to each new area you draw. To change an area already drawn, select it and use Selected.</div>
+  </details>
 
-  <details id="dwsBox"><summary><h3>Doors, windows, symbols</h3></summary>
+  <details class="fold" id="dwsBox"><summary><h3>Doors, windows, symbols</h3></summary>
   <div class="row"><label for="oKind">Opening</label><span style="display:flex;gap:4px"><select id="oKind" style="flex:1"></select>
     <input id="oWidth" type="number" step="0.5" min="0.1" title="Width" style="width:56px">×<input id="oHeight" type="number" step="0.5" min="0" title="Height (optional)" placeholder="ht" style="width:56px"></span></div>
   <div class="hint">Door/Window tool: click a wall to place it. Symbol: pick one below, then click the plan.</div>
@@ -491,7 +495,7 @@
   both directions; or enter a scale (<code>1" = 10'</code>, or <code>1:100</code> in metres). <b>min … pt</b> is the smallest text on the
   finished page (10 pt, and never less); everything else scales up from it. An area label that doesn't fit inside its
   area (clear of the dimensions along its walls) first tries its long lines broken in two; if it still doesn't fit it becomes a callout (a box outside it with a leader line); drag it to move it. <b>Under the plan</b> (Export menu): <b>Totals</b>
-  (default: a short strip of GBA, unheated and covered areas, site, footprint, coverage and doors), the <b>Full area table</b>, or <b>Nothing</b>. Place a PNG or JPG at its true page size and its text is
+  (default: a short strip of GBA by building with a Total GBA, unheated and covered areas, areas left out of GBA with their sizes, site, coverage and doors), the <b>Full area table</b>, or <b>Nothing</b>. Place a PNG or JPG at its true page size and its text is
   that size too; <b>dpi</b> sets the image resolution. A dimension too long for its wall at that size is shortened, or left off with a
   warning. SVG, PNG and JPG are of the page shown; <b>Print</b> (and Save as PDF) makes one sheet per page.
   The Sketch panel's <b>Notes</b> print at the foot of every page (by default the not-to-scale and for-illustration-only notes); clear them to leave them off. <b>areas.json</b> records every area with building, level, category and size in both sq ft and m². Each area in the <b>Area calculations</b> opens to its working: the rectangles, trapezoids, triangles and curved-wall segments its base area adds up from. <b>Export ▸ Copy area breakdown</b> copies that working for every area as text for the workfile; <code>areas.json</code> carries it as <code>breakdown</code>. File all of them into the
@@ -628,7 +632,7 @@ const FT_TO_M = 0.3048;
 const EPS = 1e-6;
 // Shown in the toolbar, in Help, at the foot of every exported page and in
 // saved files, so a shared copy can be told apart. Bump with each release.
-const APP_VERSION = "1.7", APP_DATE = "2026-12-03";
+const APP_VERSION = "1.8", APP_DATE = "2026-12-03";
 const AUTOSAVE_KEY = "jks-sketch-autosave-v1";
 // Besides the current sketch, the last few sketches are kept in the browser so
 // starting a new one (or a mistake) can't lose unsaved work: Recover lists them.
@@ -2505,6 +2509,18 @@ function totals() {
   for (const t of bld.values()) { t.storeys = storeysOf(t.building); t.gba = t.building_area * t.storeys; }
   return { buildings: [...bld.values()], site, siteImp, footprint, own, coverage: site > EPS && footprint > 0 ? footprint / site : null };
 }
+// A building with nothing counted in its building area (only a basement or
+// mezzanine left out of it) has no GBA line of its own.
+const hasGba = b => b.building_area > EPS || b.unheated > EPS || b.covered > EPS;
+// "Building 1: 755 Henry Ave": the building, and the name of the one area that
+// makes its GBA when that name says something more.
+function bldTitle(b) {
+  const names = [...new Set(S.areas.filter(a => isCalc(a) && inTotals(a) && a.included && a.category !== "site" && !isSiteImp(a) &&
+    (a.building || "(no building)") === b.building).map(a => a.name.trim()))];
+  return names.length === 1 && names[0] && names[0] !== b.building ? `${b.building}: ${names[0]}` : b.building;
+}
+// Measured areas in a building that aren't counted in its building area.
+const notInGba = () => S.areas.filter(a => isCalc(a) && inTotals(a) && !a.included && a.category !== "site" && !isSiteImp(a) && Math.abs(netAreaOf(a)) > EPS);
 // Footer lines shared by the panel, the calculations and the printed table.
 function siteLines(t) {
   // Areas shown on their own come first: listed, never added into anything.
@@ -2588,8 +2604,8 @@ function renderPanel() {
   for (const g of groups.values())
     h += `<tr class="total"><td colspan="2">${esc(g.name)} <span class="hint">(${g.members.length} combined)</span></td><td class="n">${fmtArea(g.total).replace(/ .*/, "")}</td>` +
       `<td class="n" title="Outside walls of the combined area">${P(outerPerimeter(g.members))}</td><td></td></tr>`;
-  const t = totals(), bl = areasByBuildingLevel();
-  for (const b of t.buildings) {
+  const t = totals(), bl = areasByBuildingLevel(), blds = t.buildings.filter(hasGba);
+  for (const b of blds) {
     // Each level: its (heated) area and the outside perimeter of everything counted on it.
     const lvls = bl[b.building] || {};
     for (const lv of new Set([...Object.keys(b.by_level), ...Object.keys(lvls)]))
@@ -2603,6 +2619,7 @@ function renderPanel() {
     if (b.unheated) h += `<tr class="total"><td colspan="2">${esc(b.building)} unheated</td><td class="n">${fmtArea(b.unheated).replace(/ .*/, "")}</td><td></td><td></td></tr>`;
     if (b.covered) h += `<tr class="total"><td colspan="2">${esc(b.building)} covered</td><td class="n">${fmtArea(b.covered).replace(/ .*/, "")}</td><td></td><td></td></tr>`;
   }
+  if (blds.length > 1) h += `<tr class="total"><td colspan="2">Total GBA</td><td class="n">${fmtArea(blds.reduce((s, b) => s + b.gba, 0)).replace(/ .*/, "")}</td><td></td><td></td></tr>`;
   if (t.site) h += `<tr class="total"><td colspan="2">Site area</td><td class="n">${fmtArea(t.site).replace(/ .*/, "")}</td><td></td><td></td></tr>`;
   for (const [l, v] of siteLines(t)) h += `<tr><td colspan="2" class="hint">${esc(l)}</td><td class="n">${fmtArea(v).replace(/ .*/, "")}</td><td></td><td></td></tr>`;
   if (coverageText(t)) h += `<tr class="total"><td colspan="4">${coverageText(t)}</td><td></td></tr>`;
@@ -2709,7 +2726,8 @@ function renderCalcs() {
   }
   if (!h) { $("calcs").innerHTML = `<div class="hint">Closed areas appear here with their calculations.</div>`; return; }
   h += `<div id="calcSum"><div><span>Defined areas</span><span>${S.areas.filter(isCalc).length}</span></div>`;
-  for (const b of t.buildings) {
+  const gbaBlds = t.buildings.filter(hasGba);
+  for (const b of gbaBlds) {
     const heated = b.unheated || b.covered ? " (heated)" : "";
     if (b.storeys > 1) {
       h += `<div><span>${esc(b.building)} — floor plate${heated}</span><span>${n2(b.building_area)} ${u}</span></div>`;
@@ -2718,6 +2736,7 @@ function renderCalcs() {
     if (b.unheated) h += `<div><span>${esc(b.building)} — unheated</span><span>${n2(b.unheated)} ${u}</span></div>`;
     if (b.covered) h += `<div><span>${esc(b.building)} — covered</span><span>${n2(b.covered)} ${u}</span></div>`;
   }
+  if (gbaBlds.length > 1) h += `<div><span>Total GBA</span><span>${n2(gbaBlds.reduce((s, b) => s + b.gba, 0))} ${u}</span></div>`;
   for (const g of groupsOf().values()) h += `<div><span>${esc(g.name)} (combined)</span><span>${n2(g.total)} ${u}</span></div>`;
   if (t.site) h += `<div><span>Site area</span><span>${n2(t.site)} ${u}</span></div>`;
   for (const [l, v] of siteLines(t)) h += `<div><span>${esc(l)}</span><span>${n2(v)} ${u}</span></div>`;
@@ -2731,6 +2750,7 @@ function renderCalcs() {
 function syncInfoFields() {
   for (const k of INFO_FIELDS) $("i" + k[0].toUpperCase() + k.slice(1)).value = S.info[k] || "";
   if (document.activeElement !== $("iNotes")) $("iNotes").value = notesOf().join("\n");
+  foldSums();
   $("units").value = S.units;
   $("dimFmt").disabled = S.units === "m";
   const sh = S.show || { name: true, area: true };
@@ -2796,7 +2816,7 @@ function exportSvg() {
     // Totals cover the whole property, so with several pages (or one level shown) they say so.
     const all = [viewLevel ? "all levels" : "", S.pages.length > 1 ? "all pages" : ""].filter(Boolean).join(", ");
     const scope = all ? ` (${all})` : "";
-    for (const bt of t.buildings) {
+    for (const bt of t.buildings.filter(hasGba)) {
       if (viewLevel && bt.by_level[viewLevel] !== undefined)
         rows.push([`${bt.building} — ${viewLevel} area`, "", "", fmtArea(bt.by_level[viewLevel]), "", true]);
       const split = bt.unheated || bt.covered;
@@ -2807,6 +2827,8 @@ function exportSvg() {
       if (bt.unheated) rows.push([`${bt.building} — unheated${scope}`, "", "", fmtArea(bt.unheated), "", true]);
       if (bt.covered) rows.push([`${bt.building} — covered${scope}`, "", "", fmtArea(bt.covered), "", true]);
     }
+    const blds = t.buildings.filter(hasGba);
+    if (blds.length > 1) rows.push([`Total GBA${scope}`, "", "", fmtArea(blds.reduce((s, b) => s + b.gba, 0)), "", true]);
     if (t.site) rows.push(["Site area", "", "", fmtArea(t.site), "", true]);
     for (const [l, v] of siteLines(t)) rows.push([l + scope, "", "", fmtArea(v), "", true]);
     if (coverageText(t)) rows.push([`${coverageText(t)} (footprint ÷ site area)`, "", "", "", "", true]);
@@ -2953,23 +2975,30 @@ function exportSvg() {
 // shown, site area, site improvements, footprint, coverage; then the doors,
 // which start a new line ({ br: true }). Totals cover the whole property, and
 // say so on a page of several, or with one level shown.
+// With several buildings each is named, with its area's name when it has one
+// ("Building 1: 755 Henry Ave 5,805 sf"), then a Total GBA. Areas in a building
+// that aren't counted in its building area (a basement, a mezzanine) show their
+// own sizes; footprint is left to site coverage.
 function totalsItems(t) {
-  const items = [], many = t.buildings.length > 1, pre = b => many ? b + " " : "";
+  const items = [], blds = t.buildings.filter(hasGba), many = blds.length > 1;
+  const pre = b => many ? bldTitle(b) + " " : "";
   if (S.pages.length > 1 || viewLevel) items.push({ l: "", v: `Totals (${[viewLevel ? "all levels" : "", S.pages.length > 1 ? "all pages" : ""].filter(Boolean).join(", ")}):` });
-  for (const b of t.buildings) {
-    if (viewLevel && b.by_level[viewLevel] !== undefined) items.push({ l: `${pre(b.building)}${viewLevel}`, v: fmtArea(b.by_level[viewLevel]) });
+  for (const b of blds) {
+    if (viewLevel && b.by_level[viewLevel] !== undefined) items.push({ l: `${pre(b)}${viewLevel}`, v: fmtArea(b.by_level[viewLevel]) });
     const heated = b.unheated || b.covered ? " (heated)" : "";
     if (b.storeys > 1) {
-      items.push({ l: `${pre(b.building)}Floor plate${heated}`, v: fmtArea(b.building_area) });
-      items.push({ l: `${pre(b.building)}GBA${heated} (${storeysNote(b)})`, v: fmtArea(b.gba) });
-    } else items.push({ l: `${pre(b.building)}GBA${heated}`, v: fmtArea(b.building_area) });
-    if (b.unheated) items.push({ l: `${pre(b.building)}Unheated`, v: fmtArea(b.unheated) });
-    if (b.covered) items.push({ l: `${pre(b.building)}Covered`, v: fmtArea(b.covered) });
+      items.push({ l: `${pre(b)}Floor plate${heated}`, v: fmtArea(b.building_area) });
+      items.push({ l: `${pre(b)}GBA${heated} (${storeysNote(b)})`, v: fmtArea(b.gba) });
+    } else items.push({ l: many ? bldTitle(b) + heated : `GBA${heated}`, v: fmtArea(b.building_area) });
+    if (b.unheated) items.push({ l: `${pre(b)}Unheated`, v: fmtArea(b.unheated) });
+    if (b.covered) items.push({ l: `${pre(b)}Covered`, v: fmtArea(b.covered) });
   }
+  for (const a of notInGba()) items.push({ l: a.name, v: fmtArea(netAreaOf(a)) });
+  if (many) items.push({ l: "Total GBA", v: fmtArea(blds.reduce((s, b) => s + b.gba, 0)) });
   const gbas = new Set(t.buildings.map(b => Math.round(b.building_area)));
   for (const g of groupsOf().values()) if (!gbas.has(Math.round(g.total))) items.push({ l: g.name, v: fmtArea(g.total) });
   if (t.site) items.push({ l: "Site", v: fmtArea(t.site) });
-  for (const [l, v] of siteLines(t)) items.push({ l: l === "Building footprint" ? "Footprint" : l, v: fmtArea(v) });
+  for (const [l, v] of siteLines(t)) if (l !== "Building footprint" || t.site) items.push({ l: l === "Building footprint" ? "Footprint" : l, v: fmtArea(v) });
   if (t.coverage !== null) items.push({ l: "Site coverage", v: `${fmtNum(t.coverage * 100, 1)}%` });
   for (const [b, d] of Object.entries(doorsByBuilding())) {
     const kinds = [["DK", d.dock_doors], ["GR", d.grade_level_doors]].filter(([, list]) => list.length);
@@ -4105,6 +4134,18 @@ $("tDraw").onclick = () => setTool("draw");
 $("tSelect").onclick = () => { if (draw) { draw = null; } setTool("select"); };
 $("tLabel").onclick = () => setTool("label");
 // The doors/windows/symbols section starts folded; these tools open it.
+// Sketch and Next area fold away; folded, their heading shows what's in them.
+// Whether each is open is remembered by this browser.
+function foldSums() {
+  $("sketchSum").textContent = $("sketchBox").open ? "" : "— " + ([$("iAddress").value, $("iCity").value].filter(Boolean).join(", ") || $("iTitle").value || "not filled in");
+  $("nextSum").textContent = $("nextBox").open ? "" : "— " + [$("nBuilding").value, $("nLevel").value].filter(Boolean).join(" · ");
+}
+for (const id of ["sketchBox", "nextBox"]) {
+  try { const v = localStorage.getItem("jks-sketch-fold-" + id); if (v !== null) $(id).open = v === "1"; } catch (e) { /* storage off */ }
+  $(id).addEventListener("toggle", () => { try { localStorage.setItem("jks-sketch-fold-" + id, $(id).open ? "1" : "0"); } catch (e) {} foldSums(); });
+}
+for (const id of ["iTitle", "iAddress", "iCity", "nBuilding", "nLevel"]) $(id).addEventListener("input", foldSums);
+foldSums();
 $("tOpening").onclick = () => { $("dwsBox").open = true; setTool("opening"); };
 $("tSymbol").onclick = () => { $("dwsBox").open = true; setTool("symbol"); };
 $("tMeasure").onclick = () => { setTool("measure"); status("Measure: click one end, then the other (snaps to corners; Shift keeps it square)."); };
