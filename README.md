@@ -403,6 +403,9 @@ unheated.
 **Pages out: fit, text size, PDF, JPG.** Every export is a real page: the
 chosen *paper* and orientation less a 0.4" margin, or *Report figure*
 (7.5 × 10", no margin): a letter page with 0.5" margins all round.
+*Print* sends Report figure as letter paper with 0.5" margins, so a printer
+driver such as CutePDF Writer prints it at full size; Chrome's *Save as PDF*
+gives the same page.
 
 - *Scale* blank: the plan, title block and table are fitted to the page in
   both directions, so a sheet is always one page. A scale (`1" = 10'`, or

@@ -4273,10 +4273,15 @@ $("bWork").onclick = async () => {
 $("bPrint").onclick = () => {
   if (!needAreas()) return;
   const sheets = exportAllPages();
-  const [w, h] = PAPER[$("exPaper").value], land = $("exOrient").value === "landscape";
+  // Report figure prints as letter paper with 0.5" margins around the 7.5 × 10"
+  // sheet: a printer driver (CutePDF and the like) prints on its own letter
+  // paper, and a page size that doesn't match it gets shrunk into a corner.
+  const fig = $("exPaper").value === "fig";
+  const [w, h] = PAPER[fig ? "letter" : $("exPaper").value], land = $("exOrient").value === "landscape";
+  const margin = fig ? (PAPER.letter[0] - PAPER.fig[0]) / 2 : pageMargin();
   let ps = $("pageStyle");
   if (!ps) { ps = document.createElement("style"); ps.id = "pageStyle"; document.head.appendChild(ps); }
-  ps.textContent = `@page { size: ${land ? h : w}in ${land ? w : h}in; margin: ${pageMargin()}in; }`;
+  ps.textContent = `@page { size: ${land ? h : w}in ${land ? w : h}in; margin: ${margin}in; }`;
   showExportNotes(sheets.flatMap(x => x.notes.map(n => (S.pages.length > 1 ? `${x.page.name}: ` : "") + n)),
     `Printing ${sheets.length} page${sheets.length > 1 ? "s" : ""}.`);
   $("printArea").innerHTML = sheets.map(x => `<div class="sheet">${x.svg}</div>`).join("");
