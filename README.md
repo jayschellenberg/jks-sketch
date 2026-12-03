@@ -217,7 +217,9 @@ and angle (or turn it with `[` `]`).
 **North.** The page's north arrow (top right, on screen and on every page)
 points where *View ▸ North points* says, in degrees counter-clockwise from up,
 and turns with the drawing when you rotate the whole page. A *North arrow*
-symbol placed on a page replaces it there and turns like any symbol.
+symbol placed on a page replaces it there and turns like any symbol. With
+*Select*, click the corner arrow to place it on the plan, then drag it where it
+belongs and turn it like any symbol; delete it and the corner arrow returns.
 
 **Moving doors, windows and symbols.** With *Select*, drag a door or window:
 it slides along its wall, or onto another wall, centre snapped to the grid.
