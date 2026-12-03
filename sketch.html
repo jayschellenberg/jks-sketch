@@ -391,7 +391,7 @@
     <tr><td><b>Ctrl+A</b> / <b>Ctrl+C</b> / <b>Ctrl+V</b></td><td>Select everything shown / copy / paste. With one level shown, paste puts the copy on that level in place: copy the main floor, show Upper, paste.</td></tr>
     <tr><td>Select tool</td><td>Click to select; <b>Shift+click</b> adds; drag on empty space draws a fence around what to select. Click a dimension to hide it (or show it again). <b>Shift+click a dimension</b> to chain it: one dimension line outside the wall, with each span along that line of walls (adjoining areas included) and the overall length; it follows the walls as they change. Click a chained dimension to remove it.</td></tr>
     <tr><td><b>R</b> (Shift+R; Ctrl: 5°)</td><td>Turn the selection 15° clockwise (counter-clockwise); hold Ctrl for 5°. With Draw on, labels and symbols only.
-      The page's corner north arrow turns with the ⟲ / ⟳ 15° buttons under View → North points (Ctrl-click: 5°). Ctrl-click any rotate button for 5°.</td></tr>
+      The page's corner north arrow turns with the ⟲ / ⟳ 15° buttons under View → North points (Ctrl-click: 5°). With Select, click it to place it on the plan, then drag and turn it like any symbol. Ctrl-click any rotate button for 5°.</td></tr>
     <tr><td><b>[</b> <b>]</b> (Ctrl or Shift: 5°)</td><td>Turn the selection 15° counter-clockwise / clockwise (5° with Shift); with nothing selected, the whole page and its north arrow.</td></tr>
     <tr><td>Moving things</td><td>With Select, drag a door or window along its wall or onto another; drag a symbol, label or area anywhere. Double-click a label to change its text.</td></tr>
     <tr><td><b>Ctrl+Shift+C</b></td><td>Copy this page as a picture, to paste into Word, Outlook or an email.</td></tr>
@@ -1622,7 +1622,7 @@ function scene(v, Wd, Ht, o) {
   }
   // On screen, the page's north arrow sits in the corner (unless one is placed on the page).
   if (o.live && !visSymbols().some(x => x.type === "north"))
-    out.push(`<g opacity=".7">${northArrow(Wd - 26, 34, 0.95)}</g>`);
+    out.push(`<g opacity=".7"${tool === "select" ? ' style="cursor:pointer"' : ""}><title>Click to place the north arrow on the plan, to move and turn it</title>${northArrow(Wd - 26, 34, 0.95)}</g>`);
   if (o.live) out.push(handlesSvg(T), liveSvg(T));
   return out.join("");
 }
@@ -2199,7 +2199,7 @@ const SYMBOLS = [
   { key: "arrow", label: "Arrow", w: 2, h: 8, svg: sL(0, 4, 0, -4) + sP("M-1 -2.5L0 -4L1 -2.5") },
   // Drawn at a fixed size, not to scale, like the page's own north arrow. Placing
   // one on a page (turned to true north if the plan isn't) replaces the corner one.
-  { key: "north", label: "North arrow", w: 4, h: 9, fixed: true,
+  { key: "north", label: "North arrow", w: 4, h: 9, hitH: 12, fixed: true,   // hitH: the arrow and its N
     svg: `<path d="M0 -4.5L2 3L0 1.6L-2 3Z" fill="#111827" stroke="none"/>` + sT(0, 4.2, "N", 3).replace('fill="#374151"', 'fill="#111827" font-weight="bold"') },
 ];
 const SYM = Object.fromEntries(SYMBOLS.map(s => [s.key, s]));
@@ -2221,9 +2221,10 @@ function symHit(s, w) {
   if (s.type === "photo") return dist(w, [s.x, s.y]) < 12 / view.zoom;
   const d = SYM[s.type], r = (s.rot || 0) * Math.PI / 180;
   if (!d) return false;
-  const k = d.fixed ? 3.5 * (s.size || 1) / view.zoom : symScale(s);
+  // A fixed-size symbol is drawn at 3.5 px per unit times the screen text scale.
+  const k = d.fixed ? 3.5 * SCREEN_K * (s.size || 1) / view.zoom : symScale(s);
   const vx = w[0] - s.x, vy = w[1] - s.y, a = vx * Math.cos(r) + vy * Math.sin(r), b = -vx * Math.sin(r) + vy * Math.cos(r);
-  return Math.abs(a / k) <= d.w / 2 + 0.3 && Math.abs(b / k) <= d.h / 2 + 0.3;
+  return Math.abs(a / k) <= d.w / 2 + 0.3 && Math.abs(b / k) <= (d.hitH || d.h) / 2 + 0.3;
 }
 function symCorners(s) {
   const d = SYM[s.type] || { w: 1, h: 1 }, k = symScale(s), r = s.type === "photo" || d.fixed ? 0 : Math.hypot(d.w, d.h) / 2 * k;
@@ -2987,6 +2988,10 @@ function tableLayout(rows, m, span) {
   return { x, head, subRows, lines };
 }
 // The space northArrow(x, y, k) takes, as a { x, y, w, h } box centred on it.
+// The on-screen corner north arrow's box (screen px), or null when a placed one replaces it.
+function cornerNorthBox() {
+  return visSymbols().some(x => x.type === "north") ? null : northBox(W() - 26, 34, 0.95);
+}
 function northBox(x, y, k = 1) {
   return S.northRot ? { x, y, w: 60 * k, h: 60 * k } : { x, y: y + 4 * k, w: 30 * k, h: 56 * k };   // turned: what it can sweep
 }
@@ -3559,6 +3564,18 @@ svg.addEventListener("mousedown", e => {
     }
     renderPanel(); render(); cmd.focus();
   } else if (tool === "select") {
+    // The page's corner north arrow: clicking it places it on the plan as a North
+    // arrow symbol, selected, which can then be dragged, turned and resized.
+    const nb = cornerNorthBox();
+    if (nb && Math.abs(sx - nb.x) <= nb.w / 2 && Math.abs(sy - nb.y) <= nb.h / 2 && !e.shiftKey) {
+      pushHistory();
+      const s = { id: S.nextId++, type: "north", x: w[0], y: w[1], rot: S.northRot || 0, size: 1, level: viewLevel || undefined, page: curPage };
+      S.symbols.push(s); setSel({ kind: "symbol", id: s.id }); commit();
+      status("North arrow placed on the plan: drag it where you want it; [ ] or the ⟲ ⟳ buttons under Selected turn it. Delete puts it back in the corner.", "ok");
+      pushHistory();
+      drag = { kind: "item", items: pickedItems(), w0: w, last: [0, 0], moved: false };
+      return;
+    }
     // A corner handle of the selected area: drag to move it; Delete removes it.
     const hi = handleAt(sx, sy);
     if (hi !== null && !e.shiftKey) {
@@ -3667,7 +3684,7 @@ svg.addEventListener("mousedown", e => {
       renderPanel(); return render();
     }
     pushHistory();
-    const p = snapPoint(w).pt, s = { id: S.nextId++, type: curSym, x: p[0], y: p[1], rot: 0, size: 1, level: viewLevel || undefined, page: curPage };
+    const p = snapPoint(w).pt, s = { id: S.nextId++, type: curSym, x: p[0], y: p[1], rot: curSym === "north" ? S.northRot || 0 : 0, size: 1, level: viewLevel || undefined, page: curPage };
     S.symbols.push(s); setSel({ kind: "symbol", id: s.id }); commit();
     status(`${SYM[curSym].label} placed. Click again for another; rotate and resize under Selected.`, "ok");
   } else if (tool === "calib") {
