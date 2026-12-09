@@ -55,6 +55,10 @@ and in `areas.json` (`generator`), so a shared copy can be told apart. It's
    or click the corners: the next wall follows the mouse (dashed, with its length), snapping to existing
    corners, and locks only when you click or press Enter. Clicking the start point closes the area. After an area
    closes, the next click on the plan starts a new one.
+   **Alignment guides:** while drawing, measuring or taping, when the pointer
+   comes within a few pixels of lining up (across or down) with any corner on
+   the page, it takes that corner's line and a dashed cyan guide runs from the
+   corner, so a corner can be put square to one on the far side of the plan.
    For an addition, start on the building, type only the new walls and finish
    with `CW` (below).
 5. **Fix**: with *Select*, click an area. Its corners show handles: drag one
@@ -70,6 +74,12 @@ and in `areas.json` (`generator`), so a shared copy can be told apart. It's
    folder directly. Save, the exports, *Open* and *Tools ▸ Load image* all
    start in the folder of the last file saved or opened, even after the
    browser is closed; if that folder is gone, the browser's own last folder.
+   The pill next to *Save* reads **Unsaved** when the screen holds changes that
+   aren't in the last file saved or opened, **Saved** when it doesn't (undoing
+   back to the saved state counts), and **New** for an empty sketch. It's
+   remembered per sketch, so a reload keeps it. **Drop** a `.sketch.json`
+   anywhere on the window to open it (with unsaved changes, it asks first), or
+   drop an image to load it as the underlay.
 
 ## Command language
 
@@ -102,6 +112,7 @@ Up is north on the page. Several commands can go on one line: `R40 D28 L40 C`.
 | Ctrl+A / Ctrl+C / Ctrl+V | select all shown / copy / paste |
 | Shift+click, drag on empty space | add to the selection / fence-select (Select tool) |
 | Wheel / right-drag | zoom / pan |
+| Right-click (no drag) | menu for what's under the pointer: an area (duplicate, copy, rotate, mirror, front/back, edit vectors, delete), a label, symbol or dimension, several selected items, the area being drawn (corner here, close, close along walls, end as open line, cancel), or the empty plan (start an area here, paste, select all, fit, undo) |
 | *auto* next to *Fit* (on by default) | re-fit the view after each wall is drawn, so the whole drawing stays in view; untick to stay zoomed in |
 
 **Closure check.** If every typed wall is square and the closing wall comes out
@@ -143,6 +154,23 @@ order, and `areas.json` gives each area `level_grade` and `level_floor`, plus a
 [sketchie.json](https://github.com/AppraisalCraft/sketchie) level model
 (`grade`, `sequence`). A mezzanine is its own level, above grade, on the
 floor number it stands on.
+
+**Units (suites, dwelling units).** *Unit* (under *Next area* and *Selected*)
+puts an area in a unit of occupancy: `Suite 101`, `Unit 2B`, `Main dwelling`.
+A unit can take areas on several levels and buildings. Each unit is totalled
+from its areas that are in the totals: the summary under the calculations
+gives its building-area figure (and, where some of its areas don't count
+toward building area, its whole counted area as well). `areas.json` gives each
+area its `unit` and adds `units`: area, building area, by level, buildings and
+area ids. Leave *Unit* blank for areas that belong to no unit (common areas
+can be their own unit, e.g. `Common`). Use it to reconcile the sketch against
+a rent roll or unit mix.
+
+**Attributes.** Under *Selected*, *+ Attribute* adds a name and value to an
+area (Construction: steel frame; Condition: average; Sprinklered: yes). The
+names offer common ones but take anything. They're notes for the workfile:
+shown in the area's calculations and carried into `areas.json` as
+`attributes`, never drawn on the plan. They copy with the area.
 
 **Checks: no overlaps.** On the same page, building and level, areas that
 count must not overlap: a floor's area is the sum of its parts, and an overlap

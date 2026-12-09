@@ -30,6 +30,10 @@
   header .grp { display: flex; gap: 4px; align-items: center; }
   header .grp + .grp { border-left: 1px solid var(--line); padding-left: 10px; }
   header strong { margin-right: 4px; white-space: nowrap; }
+  .pill { font-size: 11px; padding: 1px 7px; border-radius: 9px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .pill.dirty { color: #b45309; border-color: #f59e0b; background: #fffbeb; }
+  body.dropping::after { content: "Drop to open"; position: fixed; inset: 12px; border: 3px dashed var(--accent); border-radius: 10px;
+    background: rgba(37,99,235,.06); display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--accent); z-index: 50; pointer-events: none; }
   header .ver { font-weight: normal; color: var(--muted); font-size: 11px; }
   /* Drop-down menus: a <details> whose panel floats under its button. */
   details.menu { position: relative; }
@@ -46,6 +50,14 @@
     background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 8px;
     box-shadow: 0 8px 24px rgba(0,0,0,.15);
   }
+  #ctx { position: fixed; z-index: 30; min-width: 190px; display: flex; flex-direction: column; gap: 2px;
+    background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 5px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+  #ctx[hidden] { display: none; }
+  #ctx button { text-align: left; border-color: transparent; background: none; padding: 3px 10px; }
+  #ctx button:hover { background: #eff6ff; border-color: transparent; }
+  #ctx .k { float: right; color: var(--muted); margin-left: 18px; font-size: 11px; }
+  #ctx hr { border: 0; border-top: 1px solid var(--line); margin: 3px 0; width: 100%; }
+  #ctx .h { color: var(--muted); font-size: 11px; padding: 2px 10px; }
   details.menu .pop.wide { min-width: 280px; }
   details.menu.live > summary { border-color: #16a34a; color: #15803d; font-weight: 600; }
   details.menu .pop > button { text-align: left; }
@@ -139,6 +151,8 @@
   #lib td input[data-f=label] { min-width: 170px; }
   #lib td input[type=number], #levelsDlg td input[type=number] { width: 64px; }
   #levelsDlg td, #levelsDlg th { padding: 3px 8px; text-align: left; }
+  #sAttrs .arow { display: flex; gap: 4px; margin: 3px 0; }
+  #sAttrs .arow input { flex: 1; min-width: 0; }
   #calcChecks { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
   #calcChecks .chk { color: var(--bad); margin: 2px 0; cursor: pointer; }
   #fence { fill: rgba(37,99,235,.08); stroke: #2563eb; stroke-dasharray: 4 3; }
@@ -176,6 +190,7 @@
       <button id="bVersions" title="Earlier saves of this sketch, kept inside its file">Versions…</button>
     </div></details>
     <button id="bSave" title="Save the editable .sketch.json">Save</button>
+    <span id="savePill" class="pill" title="Whether everything on screen is in the last file saved or opened. Drop a .sketch.json (or an image, as the underlay) anywhere on the window to open it."></span>
   </div>
   <div class="grp">
     <button id="tDraw" class="on" title="Draw: click sets the start point, typed vectors draw the walls">Draw</button>
@@ -295,6 +310,7 @@
   <div class="row"><label for="nBuilding">Building</label><input id="nBuilding" type="text" value="Building 1"></div>
   <div class="row"><label for="nLevel">Level</label><input id="nLevel" type="text" value="Main"></div>
   <div class="row"><label for="nCat">Category</label><select id="nCat"></select></div>
+  <div class="row"><label for="nUnit">Unit</label><input id="nUnit" type="text" list="unitList" placeholder="suite / unit, blank = none"></div>
   <div class="row"><label for="nGroup">Combine as</label><input id="nGroup" type="text" list="groupList" placeholder="blank = separate"></div>
   <div class="row"><label for="nStorage">Type</label><select id="nStorage" title="Unheated and covered areas are totalled apart from the main (heated) GBA"></select></div>
   <div class="hint">Given to each new area you draw. To change an area already drawn, select it and use Selected.</div>
@@ -321,6 +337,8 @@
       title="Storeys with the same floor plate as drawn, for the whole building: GBA = floor plate × storeys">
       <span class="hint">same floor plate, whole building</span></span></div>
     <div class="row"><label for="sCat">Category</label><select id="sCat"></select></div>
+    <div class="row"><label for="sUnit">Unit</label><input id="sUnit" type="text" list="unitList" placeholder="suite / unit, blank = none"
+      title="The unit of occupancy this area belongs to (Suite 101, Unit 2B). Units can span levels and buildings; each gets its own total."></div>
     <div class="row"><label for="sGroup">Combine as</label><input id="sGroup" type="text" list="groupList" placeholder="blank = its own total"></div>
     <div class="row"><label for="sCount">Totals</label><select id="sCount" title="Whether this area is added into the totals. Shown on its own: keeps its size, listed on its own line, never added. Display only: drawn and named, no size counted (use it for a room already inside another area)">
       <option value="">In totals</option><option value="own">Shown on its own (not added)</option><option value="display">Display only (no size)</option></select></div>
@@ -339,6 +357,7 @@
     <label for="sVec" class="hint">Vectors from the first corner — edit a dimension and Apply:</label>
     <textarea id="sVec" spellcheck="false"></textarea>
     <div id="sOpenings"></div>
+    <div id="sAttrs"></div>
     <div class="btns">
       <button id="sApply">Apply vectors</button>
       <button id="sRot" title="Rotate 90° counter-clockwise">Rotate 90°</button>
@@ -421,7 +440,8 @@
     <tr><td>Editing on the plan</td><td>Select one area and its corners show handles: <b>drag a corner</b> to move it (Shift keeps it square);
     click a handle and press <b>Delete</b> to remove that corner; <b>double-click a wall</b> to add a corner there.
     <b>Double-click a dimension</b> and type the new length: the wall stretches and every corner beyond its far end moves with it.</td></tr>
-    <tr><td>Mouse wheel / right-drag</td><td>Zoom / pan. In Draw mode you can also click out corners; hold Shift to keep a wall square.</td></tr>
+    <tr><td>Mouse wheel / right-drag</td><td>Zoom / pan. In Draw mode you can also click out corners; hold Shift to keep a wall square. A dashed guide shows when the pointer lines up with a corner; the point takes that corner's line.</td></tr>
+    <tr><td>Right-click</td><td>A menu for what's under the pointer: an area, label, symbol or dimension, the area being drawn (close, close along walls, end, cancel) or the empty plan (start an area here, paste, fit).</td></tr>
     <tr><td><b>auto-fit</b> (toolbar)</td><td>On: after each wall you confirm with Enter, the view re-fits so the whole drawing stays in view. Untick it to stay zoomed in on a detail.</td></tr>
   </table>
   <h3>Doors, windows, symbols</h3>
@@ -477,6 +497,11 @@
   <h3>Draw order</h3>
   <p>Areas drawn later sit on top. To put one over another, select it and press <b>Bring to front</b> under Selected
   (<b>Send to back</b> puts it underneath). A site is always drawn under everything.</p>
+  <h3>Units, attributes, saving</h3>
+  <p><b>Unit</b> (Next area, Selected) puts an area in a suite or dwelling unit; each unit gets its own total under the calculations and in
+  <code>areas.json</code>. <b>+ Attribute</b> under Selected adds name / value notes to an area (Construction: steel frame) for the workfile.
+  The pill next to <b>Save</b> says whether everything on screen is in the last file saved or opened. Drop a <code>.sketch.json</code> on the
+  window to open it, or an image for the underlay.</p>
   <h3>Levels, library, labels</h3>
   <p>Settings live in the toolbar's menus: <b>File</b>, <b>Edit</b>, <b>View</b> (units, dimensions, label contents, area library),
   <b>Tools</b> (Photo, the DISTO laser, the underlay image) and <b>Export</b> (formats and page setup). A label's text size: select it and pick
@@ -547,9 +572,13 @@
   <div class="btns"><button id="levelsClose">Close</button></div>
 </div>
 <datalist id="groupList"></datalist>
+<datalist id="unitList"></datalist>
+<datalist id="attrKeyList"><option value="Construction"><option value="Condition"><option value="Quality"><option value="Occupancy">
+  <option value="Tenant"><option value="Use"><option value="Flooring"><option value="Heating"><option value="Sprinklered"><option value="Roof"></datalist>
 <datalist id="labelList"></datalist>
 <datalist id="measureList"><option value="Setback"><option value="Front setback"><option value="Side yard"><option value="Rear yard">
   <option value="Building separation"><option value="Apron"><option value="Frontage"><option value="Depth"></datalist>
+<div id="ctx" hidden></div>
 <div id="printArea"></div>
 <input id="fOpen" type="file" accept=".json,application/json" hidden>
 <input id="fImg" type="file" accept="image/*" hidden>
@@ -1142,6 +1171,7 @@ function newArea(start) {
   return {
     id: S.nextId++, name: "", building: $("nBuilding").value.trim(), level: $("nLevel").value.trim(),
     category: cat, included: CAT[cat].inc, dims: true, closed: false, group: $("nGroup").value.trim(),
+    ...($("nUnit").value.trim() ? { unit: $("nUnit").value.trim() } : {}),
     factor: CAT[cat].factor ?? 1, negative: false, hideDims: [], page: curPage, storage: $("nStorage").value,
     points: [start.slice()], rise: [], labelOffset: [0, 0],
   };
@@ -1462,9 +1492,31 @@ function afterLoad() {
   syncInfoFields(); commit();
 }
 function commit() {
-  try { localStorage.setItem(AUTOSAVE_KEY, snapshot()); } catch (e) { /* storage unavailable: autosave is a convenience */ }
+  const snap = snapshot();
+  try { localStorage.setItem(AUTOSAVE_KEY, snap); } catch (e) { /* storage unavailable: autosave is a convenience */ }
   keepRecent();
+  showSaved(snap);
   render(); renderPanel();
+}
+// Saved / Unsaved: a fingerprint of the sketch as last saved or opened is kept
+// per sketch (by uid) in the browser, so the pill survives a reload. Undoing
+// back to the saved state reads Saved again. The underlay isn't counted.
+const SAVED_KEY = "jks-sketch-saved-v1";
+function fingerprint(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ":" + str.length; }
+// The id counter moves on when a shape is started, even one undone later: it isn't content.
+const contentPrint = snap => fingerprint(snap.replace(/"nextId":\d+,?/, ""));
+function savedPrints() { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || {}; } catch (e) { return {}; } }
+function markSaved() {
+  const all = savedPrints(); all[S.uid] = contentPrint(snapshot());
+  const keys = Object.keys(all); if (keys.length > 40) delete all[keys[0]];
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(all)); } catch (e) { /* the pill is a convenience */ }
+  showSaved();
+}
+function showSaved(snap = snapshot()) {
+  const el = $("savePill"); if (!el) return;
+  const saved = savedPrints()[S.uid] === contentPrint(snap), empty = !S.areas.length && !S.labels.length && !S.symbols.length && !S.dimlines.length;
+  el.textContent = saved ? "Saved" : empty ? "New" : "Unsaved";
+  el.classList.toggle("dirty", !saved && !empty);
 }
 
 // ---------------------------------------------------------------- selection
@@ -1735,8 +1787,20 @@ function snapPoint(w) {
   for (const p of cand) { const d = dist(p, w); if (d < bd) { bd = d; best = p; } }
   if (best) return { pt: best.slice(), vertex: true };
   const g = parseFloat($("snap").value);
-  if (g > 0) return { pt: [round4(Math.round(w[0] / g) * g), round4(Math.round(w[1] / g) * g)], vertex: false };
-  return { pt: [round4(w[0]), round4(w[1])], vertex: false };
+  const pt = g > 0 ? [round4(Math.round(w[0] / g) * g), round4(Math.round(w[1] / g) * g)] : [round4(w[0]), round4(w[1])];
+  // Alignment: within a few pixels of lining up with a corner (across or down),
+  // the point takes that corner's x or y, ahead of the grid, and a dashed guide
+  // runs from the corner. The nearest corner on each axis wins.
+  const tol = 8 / view.zoom, guides = [];
+  if (tool === "draw" || tool === "measure" || tool === "tape") for (const ax of [0, 1]) {
+    let at = null, d0 = tol, far = Infinity;
+    for (const p of cand) {
+      const d = Math.abs(p[ax] - w[ax]), along = Math.abs(p[1 - ax] - w[1 - ax]);
+      if (d < d0 - EPS || (Math.abs(d - d0) <= EPS && along < far)) { d0 = d; far = along; at = p; }
+    }
+    if (at) { pt[ax] = at[ax]; guides.push({ ax, from: at.slice() }); }
+  }
+  return { pt, vertex: false, guides };
 }
 
 // ---------------------------------------------------------------- rendering
@@ -2533,6 +2597,10 @@ function liveSvg(T) {
   }
   if (hover && (tool === "draw" || tool === "calib" || tool === "measure" || tool === "tape")) {
     const [hx, hy] = T(hover.pt[0], hover.pt[1]);
+    for (const gd of hover.guides || []) {
+      const [fx, fy] = T(gd.from[0], gd.from[1]);
+      out.push(`<line class="guide" x1="${fx}" y1="${fy}" x2="${hx}" y2="${hy}" stroke="#0891b2" stroke-width="1" stroke-dasharray="4 4"/>`);
+    }
     out.push(hover.vertex
       ? `<rect x="${hx - 5}" y="${hy - 5}" width="10" height="10" fill="none" stroke="#dc2626" stroke-width="1.5"/>`
       : `<circle cx="${hx}" cy="${hy}" r="3" fill="none" stroke="#9ca3af"/>`);
@@ -2702,6 +2770,8 @@ function renderPanel() {
     renderOpenings(it);
     if (document.activeElement !== $("sName")) $("sName").value = it.name;
     if (document.activeElement !== $("sBuilding")) $("sBuilding").value = it.building;
+    if (document.activeElement !== $("sUnit")) $("sUnit").value = it.unit || "";
+    renderAttrs(it);
     if (document.activeElement !== $("sLevel")) $("sLevel").value = it.level;
     $("sLevelInfo").textContent = it.category === "site" || isSiteImp(it) || !(it.level || "").trim() ? "" : levelText(it.level);
     if (document.activeElement !== $("sStoreys")) $("sStoreys").value = storeysOf(it.building);
@@ -2734,6 +2804,7 @@ function renderPanel() {
   const groups = groupsOf();
   $("groupList").innerHTML = [...new Set(S.areas.map(a => (a.group || "").trim()).filter(Boolean))]
     .map(k => `<option value="${esc(k)}">`).join("");
+  $("unitList").innerHTML = unitsInUse().map(k => `<option value="${esc(k)}">`).join("");
   renderPages();
   const lvls = levelsInUse().sort(levelCmp);
   if (viewLevel && !lvls.includes(viewLevel)) lvls.push(viewLevel);
@@ -2801,6 +2872,60 @@ function renderOpenings(a) {
     `<button data-act="del" title="Remove">✕</button></div>`).join("");
 }
 
+// ---------------------------------------------------------------- attributes
+// Free notes on an area as name / value pairs (Construction: steel frame,
+// Condition: average), in order: a.attrs = [{ k, v }]. Shown in the
+// calculations and carried into areas.json; not drawn on the plan.
+const attrsOf = a => (Array.isArray(a.attrs) ? a.attrs : []).filter(x => x && (String(x.k || "").trim() || String(x.v || "").trim()));
+function renderAttrs(a) {
+  const box = $("sAttrs");
+  // Not while one of its fields or buttons has the focus (typing, or tabbing to the next one).
+  if (box.contains(document.activeElement) && /^(INPUT|BUTTON)$/.test(document.activeElement.tagName) && box.dataset.id === String(a.id)) return;
+  box.dataset.id = a.id;
+  const rows = Array.isArray(a.attrs) ? a.attrs : [];
+  box.innerHTML = `<div class="hint">Attributes: notes on this area for the workfile (not drawn).</div>` + rows.map((x, k) =>
+    `<div class="arow" data-k="${k}"><input type="text" data-f="k" list="attrKeyList" placeholder="name" value="${esc(x.k || "")}">` +
+    `<input type="text" data-f="v" placeholder="value" value="${esc(x.v || "")}"><button data-act="del" title="Remove">✕</button></div>`).join("") +
+    `<button data-act="add">+ Attribute</button>`;
+}
+$("sAttrs").addEventListener("change", e => {
+  const f = e.target.dataset.f, row = e.target.closest(".arow"), a = findSel();
+  if (!f || !row || !a || !Array.isArray(a.attrs)) return;
+  const k = +row.dataset.k, v = e.target.value;
+  // Chrome fires change while the focus is between fields: wait until it lands
+  // (on the next field, the panel isn't rebuilt under it).
+  setTimeout(() => { if (!a.attrs || !a.attrs[k]) return; pushHistory(); a.attrs[k][f] = v; commit(); }, 0);
+});
+$("sAttrs").addEventListener("click", e => {
+  const act = e.target.dataset.act, a = findSel(); if (!act || !a) return;
+  e.target.blur();
+  pushHistory();
+  if (act === "add") { (a.attrs = Array.isArray(a.attrs) ? a.attrs : []).push({ k: "", v: "" }); }
+  else { a.attrs.splice(+e.target.closest(".arow").dataset.k, 1); if (!a.attrs.length) delete a.attrs; }
+  commit();
+  if (act === "add") { const ins = $("sAttrs").querySelectorAll(".arow input[data-f=k]"); if (ins.length) ins[ins.length - 1].focus(); }
+});
+
+// ---------------------------------------------------------------- units of occupancy
+// An area can belong to a unit (a.unit: "Suite 101", "Unit 2B"): a separately
+// occupied part of the property, which may span levels and buildings. Each
+// unit is totalled from its areas that are in the totals: its whole net area,
+// and the part that counts toward building area.
+const unitOf = a => (a.unit || "").trim();
+function unitsInUse() {
+  return [...new Set(S.areas.map(unitOf).filter(Boolean))].sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+}
+function unitTotals() {
+  return unitsInUse().map(u => {
+    const list = S.areas.filter(a => unitOf(a) === u && isCalc(a) && a.category !== "site" && !isSiteImp(a) && inTotals(a));
+    const by_level = {};
+    for (const a of list) { const l = (a.level || "").trim() || "(no level)"; by_level[l] = (by_level[l] || 0) + netAreaOf(a); }
+    return { unit: u, areas: list, total: list.reduce((t, a) => t + netAreaOf(a), 0),
+      building_area: list.filter(a => a.included).reduce((t, a) => t + netAreaOf(a), 0),
+      buildings: [...new Set(list.map(a => a.building || ""))].filter(Boolean), by_level };
+  });
+}
+
 // ---------------------------------------------------------------- area calculations
 // The calculation tree: building → category → area, each area opening to
 // base area, factor, net area and perimeter, with a summary underneath.
@@ -2843,6 +2968,8 @@ function renderCalcs() {
           ["Net area", n2(net)], ["Perimeter", n2(perimeterOf(a))]];
         if (sharesWalls(a)) { const s = sharedPerimeterOf(a); kv.push(["Shared walls", n2(s)], ["Outside walls", n2(perimeterOf(a) - s)]); }
         if (a.level && a.category !== "site") kv.unshift(["Level", esc(a.level)]);
+        if (unitOf(a)) kv.unshift(["Unit", esc(unitOf(a))]);
+        for (const x of attrsOf(a)) kv.push([esc(x.k || "(note)"), esc(x.v || "")]);
         if (storageOf(a)) kv.push(["Type", STORAGE[storageOf(a)].label]);
         if (a.yearBuilt) kv.push(["Year built", a.yearBuilt]);
         if (fmtCeilings(a)) kv.push(["Ceiling", esc(fmtCeilings(a))]);
@@ -2890,6 +3017,10 @@ function renderCalcs() {
     if (b.covered) h += `<div><span>${esc(b.building)} — covered</span><span>${n2(b.covered)} ${u}</span></div>`;
   }
   if (gbaBlds.length > 1) h += `<div><span>Total GBA</span><span>${n2(gbaBlds.reduce((s, b) => s + b.gba, 0))} ${u}</span></div>`;
+  for (const ut of unitTotals()) {
+    h += `<div><span>${esc(ut.unit)}${ut.building_area !== ut.total ? " (in bldg area)" : ""}</span><span>${n2(ut.building_area)} ${u}</span></div>`;
+    if (ut.building_area !== ut.total) h += `<div><span>${esc(ut.unit)} (all counted)</span><span>${n2(ut.total)} ${u}</span></div>`;
+  }
   for (const g of groupsOf().values()) h += `<div><span>${esc(g.name)} (combined)</span><span>${n2(g.total)} ${u}</span></div>`;
   if (t.site) h += `<div><span>Site area</span><span>${n2(t.site)} ${u}</span></div>`;
   for (const [l, v] of siteLines(t)) h += `<div><span>${esc(l)}</span><span>${n2(v)} ${u}</span></div>`;
@@ -3263,7 +3394,8 @@ function areasJson() {
     drawn_in: S.units === "m" ? "metres" : "feet",
     title: S.info.title, property: S.info.address, city: S.info.city || "", file_number: S.info.file,
     areas: S.areas.filter(isCalc).map(a => ({
-      id: a.id, name: a.name, building: a.building, level: a.level,
+      id: a.id, name: a.name, building: a.building, level: a.level, unit: unitOf(a) || null,
+      attributes: attrsOf(a).length ? Object.fromEntries(attrsOf(a).map(x => [String(x.k || "").trim() || "note", String(x.v || "")])) : null,
       level_grade: lvl(a) ? lvl(a).grade : null, level_floor: lvl(a) ? lvl(a).seq : null,
       // A room, deduction or area shown on its own: the counted area it lies inside.
       within: chk.parent.has(a) ? chk.parent.get(a).id : null,
@@ -3322,6 +3454,9 @@ function areasJson() {
     // Areas shown on their own: sized, but not added into any total above.
     shown_on_their_own: t.own.map(o => ({ name: o.name, building: o.building, area: both(o.area) })),
     site_coverage_pct: t.coverage === null ? null : Math.round(t.coverage * 1000) / 10,
+    // Units of occupancy (suites, dwelling units): area of each, from its areas in the totals.
+    units: unitTotals().map(u => ({ unit: u.unit, buildings: u.buildings, area: both(u.total), building_area: both(u.building_area),
+      by_level: Object.fromEntries(Object.entries(u.by_level).map(([k, v]) => [k, both(v)])), areas: u.areas.map(a => a.id) })),
     // Grade (above, below, partially_below) and floor number of each level; "set" by hand or "guessed".
     levels: levelsInUse().sort(levelCmp).map(l => { const v = levelInfo(l); return { name: l, grade: v.grade, floor: v.seq, source: v.how }; }),
     // Overlapping areas, parts outside their parent, levels not set: see the Checks list.
@@ -3662,7 +3797,9 @@ document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); return redo(); }
   if (e.key === "Escape") {
+    if (!$("ctx").hidden) return hideCtx();
     if (!$("help").hidden) return showHelp(false);
+    if (!$("levelsDlg").hidden) { $("levelsDlg").hidden = true; return; }
     if (!$("lib").hidden) { $("lib").hidden = true; return; }
     if (!$("recover").hidden) { $("recover").hidden = true; return; }
     if (!$("versions").hidden) { $("versions").hidden = true; return; }
@@ -3807,7 +3944,8 @@ svg.addEventListener("wheel", e => {
 svg.addEventListener("mousedown", e => {
   keyedWall = null;
   const r = svg.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, w = s2w(sx, sy);
-  if (e.button !== 0) { drag = { kind: "pan", sx, sy, cx: view.cx, cy: view.cy }; svg.classList.add("pan"); return; }
+  hideCtx();
+  if (e.button !== 0) { drag = { kind: "pan", sx, sy, cx: view.cx, cy: view.cy, button: e.button, at: [e.clientX, e.clientY] }; svg.classList.add("pan"); return; }
   // Some browsers move the keyboard focus off the command box when the plan is
   // clicked, so typed lengths went nowhere: keep the focus where it is (closing
   // any panel field being edited first, so its change is kept).
@@ -4014,7 +4152,14 @@ window.addEventListener("mousemove", e => {
     svg.insertAdjacentHTML("beforeend", `<rect id="fence" x="${Math.min(ax, bx)}" y="${Math.min(ay, by)}" width="${Math.abs(bx - ax)}" height="${Math.abs(by - ay)}"/>`);
   }
 });
-window.addEventListener("mouseup", () => {
+window.addEventListener("mouseup", e => {
+  // A right-click that didn't move (a right-drag pans) opens the context menu.
+  if (drag && drag.kind === "pan" && drag.button === 2 && Math.hypot(e.clientX - drag.at[0], e.clientY - drag.at[1]) < 4) {
+    const r = svg.getBoundingClientRect();
+    view.cx = drag.cx; view.cy = drag.cy;
+    drag = null; svg.classList.remove("pan");
+    return openCtx(e.clientX, e.clientY, s2w(e.clientX - r.left, e.clientY - r.top));
+  }
   if (drag && (drag.kind === "item" || drag.kind === "label" || drag.kind === "vertex")) {
     if (!drag.moved) history.pop();   // a plain click is not an edit
     commit();
@@ -4090,6 +4235,7 @@ function onSelEdit(id, fn, evt = "input") {
 }
 onSelEdit("sName", (a, el) => a.name = el.value);
 onSelEdit("sBuilding", (a, el) => a.building = el.value);
+onSelEdit("sUnit", (a, el) => { if (el.value.trim()) a.unit = el.value; else delete a.unit; });
 onSelEdit("sLevel", (a, el) => a.level = el.value);
 onSelEdit("sStoreys", (a, el) => {
   const n = Math.floor(+el.value);
@@ -4339,7 +4485,7 @@ $("dimFmt").onchange = () => { render(); renderPanel(); };
 // new job).
 function resetSettings() {
   const set = (id, v) => { const el = $(id); if (el.type === "checkbox") el.checked = v; else el.value = v; };
-  for (const [id, v] of [["nBuilding", "Building 1"], ["nLevel", "Main"], ["nCat", "main"], ["nGroup", ""], ["nStorage", ""],
+  for (const [id, v] of [["nBuilding", "Building 1"], ["nLevel", "Main"], ["nCat", "main"], ["nGroup", ""], ["nUnit", ""], ["nStorage", ""],
     ["snap", "1"], ["nLabel", ""], ["oKind", "door"], ["units", "ft"], ["dimFmt", "dec"], ["dimDec", "1"], ["showDims", true],
     ["exPaper", "letter"], ["exOrient", "portrait"], ["exScale", ""], ["exMinPt", "10"], ["exDpi", "300"], ["exBottom", "totals"],
     ["uOpacity", "40"], ["uRot", "0"]]) set(id, v);
@@ -4384,6 +4530,7 @@ $("bSave").onclick = async () => {
   // A save that was cancelled isn't a version.
   if (!ok && added && list[list.length - 1] === added) list.pop();
   keepVersions();
+  if (ok) markSaved();
 };
 // Open and Load image: in Edge/Chrome a file dialog that starts in the last
 // folder; elsewhere the plain file input (which can't choose where it starts).
@@ -4408,10 +4555,89 @@ async function openSketch(f) {
     delete data.versions;
     S = Object.assign(emptySketch(), data);
     draw = null; setSel(null); viewLevel = ""; afterLoad(); fit();
-    verStore[S.uid] = vers; keepVersions();
+    verStore[S.uid] = vers; keepVersions(); markSaved();
     status(`Opened ${f.name}${vers.length > 1 ? ` (${vers.length} versions inside: File ▸ Versions)` : ""}.`, "ok");
   } catch (err) { status("Could not open: " + err.message, "bad"); }
 }
+// ---------------------------------------------------------------- right-click menu
+// Right-click on the plan: what applies to the thing under the pointer (it is
+// selected first, unless it's already part of the selection), or to the area
+// being drawn, or to the plan itself. Each entry runs the same code as its
+// button in the panels and menus.
+function hideCtx() { $("ctx").hidden = true; }
+function openCtx(cx, cy, w) {
+  const items = [], add = (label, fn, key = "") => items.push({ label, fn, key }), sep = () => items.push(null);
+  const head = t => items.push({ head: t });
+  if (draw && tool === "draw") {
+    const p = snapPoint(w).pt;
+    head("Drawing");
+    add("Corner here", () => { lockCorner(p); renderPanel(); render(); }, "click");
+    if (draw.points.length >= 3) add("Close", () => submitCmd("C"), "C");
+    if (draw.points.length >= 2) { add("Close along walls", () => submitCmd("CW"), "CW"); add("End as an open line", () => submitCmd("E"), "E"); }
+    add("Cancel this area", () => { draw = null; status("Area cancelled."); render(); }, "Esc");
+  } else {
+    const h = hitTest(w), kind = h && h.kind !== "dim" ? h.kind : null;
+    if (h && h.kind === "dim") { const a = S.areas.find(x => x.id === h.id); if (a) { setSel({ kind: "area", id: a.id }); } }
+    else if (kind && !isPicked(kind, h.id)) setSel({ kind, id: h.id });
+    renderPanel(); render();
+    const n = picks.length, it = findSel();
+    if (n > 1) {
+      head(`${n} items`);
+      add("Copy", () => $("bCopy").click(), "Ctrl+C");
+      add("Rotate…", () => $("bRotate").click());
+      add("Bring to front", () => $("sFront").click()); add("Send to back", () => $("sBack").click());
+      sep(); add("Delete", () => deleteSel(), "Del");
+    } else if (it && sel.kind === "area") {
+      head(it.name || "Area");
+      add("Duplicate", () => $("sDup").click()); add("Copy", () => $("bCopy").click(), "Ctrl+C");
+      add("Rotate 90°", () => $("sRot").click()); add("Mirror ↔", () => $("sFlipH").click()); add("Mirror ↕", () => $("sFlipV").click());
+      add("Bring to front", () => $("sFront").click()); add("Send to back", () => $("sBack").click());
+      add("Edit vectors", () => { $("sVec").focus(); $("sVec").select(); });
+      sep(); add("Delete", () => deleteSel(), "Del");
+    } else if (it) {
+      head({ label: "Label", symbol: it.type === "photo" ? `Photo ${it.num}` : "Symbol", dimline: "Dimension" }[sel.kind] || "Item");
+      if (sel.kind === "symbol") { add("Turn 90° left", () => $("yRotL").click()); add("Turn 90° right", () => $("yRotR").click()); }
+      add("Copy", () => $("bCopy").click(), "Ctrl+C");
+      sep(); add("Delete", () => deleteSel(), "Del");
+    } else {
+      setSel(null); renderPanel(); render();
+      const p = snapPoint(w).pt;
+      head("Plan");
+      add("Start an area here", () => { setTool("draw"); pen = p; startDraw(p); renderPanel(); render(); cmd.focus();
+        status("Start point set — type walls (e.g. R40 D28 L40 C) or click corners."); });
+      if (clip) add("Paste", () => $("bPaste").click(), "Ctrl+V");
+      add("Select all shown", () => $("bSelAll").click(), "Ctrl+A");
+      add("Fit", () => $("bFit").click());
+      if (draw === null && history.length) { sep(); add("Undo", () => undo(), "Ctrl+Z"); }
+    }
+  }
+  const el = $("ctx");
+  el.innerHTML = items.map((x, i) => !x ? "<hr>" : x.head ? `<div class="h">${esc(x.head)}</div>`
+    : `<button data-i="${i}">${esc(x.label)}${x.key ? `<span class="k">${esc(x.key)}</span>` : ""}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button[data-i]"); if (!b) return; hideCtx(); items[+b.dataset.i].fn(); };
+  el.hidden = false;
+  const r = el.getBoundingClientRect();
+  el.style.left = Math.max(4, Math.min(cx, innerWidth - r.width - 4)) + "px";
+  el.style.top = Math.max(4, Math.min(cy, innerHeight - r.height - 4)) + "px";
+}
+window.addEventListener("mousedown", e => { if (!$("ctx").hidden && !e.target.closest("#ctx")) hideCtx(); }, true);
+window.addEventListener("blur", hideCtx);
+window.addEventListener("resize", hideCtx);
+// Drop a .sketch.json anywhere on the window to open it, or an image to load it as the underlay.
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+window.addEventListener("dragenter", e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; document.body.classList.add("dropping"); });
+window.addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener("dragleave", e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dropping"); } });
+window.addEventListener("drop", e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove("dropping");
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  if (/^image\//.test(f.type)) return loadUnderlay(f);
+  if (!/\.json$/i.test(f.name)) return status(`Can't open ${f.name}: drop a .sketch.json, or an image for the underlay.`, "bad");
+  if (S.areas.length && $("savePill").classList.contains("dirty") && !confirm(`Open ${f.name}? This sketch has unsaved changes (Undo can bring it back).`)) return;
+  openSketch(f);
+});
 $("bImg").onclick = () => pickFile($("fImg"), "Image", { "image/*": [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"] }, loadUnderlay);
 $("fImg").onchange = () => { const f = $("fImg").files[0]; $("fImg").value = ""; if (f) loadUnderlay(f); };
 function loadUnderlay(f) {
@@ -4778,6 +5004,7 @@ setCats(S.cats || defaultCats());
 ensurePages();
 fillLabelList();
 $("appVer").textContent = APP_VERSION;
+showSaved();
 $("appVer").parentElement.title = `JKS Sketch ${APP_VERSION}, ${APP_DATE}`;
 $("helpVer").textContent = `${APP_VERSION} (${APP_DATE})`;
 $("oKind").innerHTML = Object.entries(OPENINGS).map(([k, d]) => `<option value="${k}">${d.label}</option>`).join("");
