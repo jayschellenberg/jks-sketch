@@ -1,6 +1,6 @@
 # JKS Sketch
 
-Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.9 on a real job sketch | Blocked: none | Updated: 2026-12-09
+Status: Active | Next: draw a real multi-tenant commercial job in 1.9 (units, overlap checks, levels); connect a real DISTO and measure a known length | Blocked: none | Updated: 2026-12-09
 
 Re-enters a hand-drawn field sketch as a clean, dimensioned plan with computed
 areas. One self-contained file, `sketch.html`: open it in Edge or Chrome
@@ -15,15 +15,25 @@ Licence: MIT (see `LICENSE`).
 
 ## Toolbar
 
-One row on a laptop screen. Always visible: *File* menu (New, Open, Recover, Versions)
-and *Save*; the tools (Draw, Select, Label and its *Size* box, Door/Window,
+One row on a laptop screen. Always visible: *File* menu (New, Open, Recover, Versions),
+*Save* and the Saved / Unsaved pill beside it; the tools (Draw, Select, Label and its *Size* box, Door/Window,
 Symbol, Measure, Tape); Undo, Redo, the *Edit* menu (select all, copy, paste, delete, rotate),
 *Fit* and *auto*; the page and level being shown; *View* (units, dimension
-format and decimals, what area labels show, the area library); *Tools*
+format and decimals, what area labels show, the area library, levels); *Tools*
 (the less used ones: the Photo tool, the DISTO laser, and the underlay image:
 load, calibrate, move, opacity, rotation, remove); *Export* (SVG, PNG, JPG,
 areas.json, and page setup: paper, orientation, scale, smallest text, image
-dpi, area table); *Print*; Help.
+dpi, area table); *Print*; Help. Right-click on the plan for a menu of what
+applies to the thing under the pointer; right-drag pans.
+
+**Where the ideas came from.** 1.9 borrows from two outside projects, built
+into JKS Sketch's own model rather than copied: from the
+[sketchie.json](https://github.com/AppraisalCraft/sketchie) draft spec, level
+grade and floor number, the no-overlap rule (with parts lying `within` one
+area), units of occupancy and area attributes; from
+[Sketch Rust](https://github.com/GarmonBz/Sketch-Rust), alignment guides, the
+right-click menu, the Saved pill and drop-to-open. There's no sketchie
+export yet; `areas.json` already carries the fields one would need.
 
 **Version.** The version (now 1.9, 2026-12-09) shows next to the name, in
 Help, at the foot of every exported page, in saved sketches (`saved_with`)
@@ -44,7 +54,7 @@ and in `areas.json` (`generator`), so a shared copy can be told apart. It's
    *Calibrate*: click both ends of a wall whose length you know, type that length,
    and the image is scaled to match. *Move* drags it into place; the ° box rotates it.
    The underlay is never exported.
-3. **Next area**: choose building, level and category *before* drawing. The
+3. **Next area**: choose building, level, category and (optionally) unit *before* drawing. The
    category sets the fill colour, the code, whether the area counts toward
    building area and its default factor. You can change all of it afterwards.
    *Sketch* (title, address, file, notes) and *Next area* fold away: click the
@@ -309,7 +319,7 @@ you click on one that's already placed (clicking elsewhere places a new one).
 |---|---|
 | `Sketch.sketch.json` (`Sketch-<file no.>…` with a file number, e.g. `Sketch-26109175-20261027.pdf`) | the editable drawing (with underlay). Reopen with *Open* |
 | `Sketch-20261029.svg` / `.png` / `.pdf` (Print → Save as PDF), dated the day it's made | the plan: title block, north arrow, dimensions, labels, optional area table |
-| `Sketch areas.json` | every closed area: name, building, level, category, counts-toward-building-area, area in **both** sq ft and m², perimeter; per-building totals by level and category; site area |
+| `Sketch areas.json` | every closed area: id, name, building, level (with grade and floor number), unit, category, counts-toward-building-area, area in **both** sq ft and m², perimeter, attributes, and the area it lies `within`; per-building totals by level and category; per-unit totals; the levels; site area; open checks |
 
 **Separate or combined.** Each area reports its own size. Give adjoining areas
 the same *Combine as* name (e.g. `GLA`) and the plan adds one combined total,
@@ -377,7 +387,13 @@ under `shown_on_their_own`. A negative area now also takes its ground back out
 of the building footprint.
 
 `areas.json` has `"format": "jks-sketch-areas", "version": 1`. Each area carries
-`base_area`, `factor`, `negative` and `area`, which is the net. Building area is
+`base_area`, `factor`, `negative` and `area`, which is the net. 1.9 only added
+fields, so readers of older files keep working: per area `id`, `level_grade`,
+`level_floor`, `unit`, `attributes` and `within` (the `id` of the counted area
+a display-only, shown-on-its-own or negative area lies inside); at the top
+`levels` (name, grade, floor, `source`: `set` or `guessed`), `units` (area,
+building area, by level, buildings, area ids) and `checks` (the open Checks,
+as text). Building area is
 the sum of the areas ticked "counts toward building area". Defaults: main/upper
 floor, office, retail, warehouse, residential unit and common area are ticked.
 Basement, garage, deck, mezzanine, canopy and other are not. Site areas never
@@ -517,6 +533,14 @@ gives the same page.
   attached area's.
 - Site coverage adds footprints; two footprint areas drawn on top of each
   other on the same ground count twice.
+- Checks warn; they never stop a save or export. Overlaps are found by
+  sampling a grid, so the sizes they give are approximate (about 1%).
+- Levels are set by name for the whole sketch: "Main" has the same grade and
+  floor number in every building.
+- Units and levels are matched by name as typed: `Suite 101` and `Ste 101`
+  are two units. The *Unit* box offers the names already used.
+- A unit's total counts only its areas that are in the totals; its main
+  figure is the part that counts toward building area.
 
 ## DISTO laser input
 
