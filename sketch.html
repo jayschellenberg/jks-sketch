@@ -124,7 +124,7 @@
   }
   #help code { background: #f3f4f6; padding: 0 3px; border-radius: 3px; }
   #help td { vertical-align: top; padding: 3px 8px; }
-  #lib {
+  #lib, #levelsDlg {
     position: fixed; inset: 40px max(16px, 10%); background: #fff; border: 1px solid var(--line);
     border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.2); padding: 16px 22px;
     overflow: auto; z-index: 10;
@@ -137,7 +137,10 @@
   #recover td, #versions td, #versions th { padding: 4px 6px; text-align: left; }
   #versions td.n, #versions th.n { text-align: right; }
   #lib td input[data-f=label] { min-width: 170px; }
-  #lib td input[type=number] { width: 64px; }
+  #lib td input[type=number], #levelsDlg td input[type=number] { width: 64px; }
+  #levelsDlg td, #levelsDlg th { padding: 3px 8px; text-align: left; }
+  #calcChecks { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
+  #calcChecks .chk { color: var(--bad); margin: 2px 0; cursor: pointer; }
   #fence { fill: rgba(37,99,235,.08); stroke: #2563eb; stroke-dasharray: 4 3; }
   details.fold > summary { list-style: none; cursor: pointer; }
   details.fold > summary::-webkit-details-marker { display: none; }
@@ -154,7 +157,7 @@
   #printArea { display: none; }
   @media print {
     body { display: block; background: #fff; }
-    header, #stage, aside, footer, #help, #lib, #recover, #versions { display: none !important; }
+    header, #stage, aside, footer, #help, #lib, #levelsDlg, #recover, #versions { display: none !important; }
     #printArea { display: block; }
     /* Each sheet is already the page's printable size, in inches. */
     #printArea .sheet { break-after: page; break-inside: avoid; }
@@ -232,6 +235,7 @@
       <label title="Perimeter, and how much of it is shared with other areas on the same floor (the rest is outside wall)"><input id="shShared" type="checkbox"> perimeter and shared walls</label>
       <label title="On printed pages, give each part of a &quot;Combine as&quot; area its own size and its own row in the table. Off: the parts show their names and only the combined total is given. The screen always shows the parts."><input id="shParts" type="checkbox"> sizes of combined parts when printing</label>
       <button id="bLib" title="Area library: codes, labels, counts toward building area, default factors, fills">Area library…</button>
+      <button id="bLevels" title="Levels: whether each is above or below grade, and its floor number">Levels…</button>
     </div></details>
     <details class="menu" id="toolsMenu"><summary title="Photo markers, the DISTO laser and the underlay image">Tools</summary><div class="pop wide">
       <div class="phead">Photos</div>
@@ -312,6 +316,7 @@
     <div class="row"><label for="sName">Name</label><input id="sName" type="text"></div>
     <div class="row"><label for="sBuilding">Building</label><input id="sBuilding" type="text"></div>
     <div class="row"><label for="sLevel">Level</label><input id="sLevel" type="text"></div>
+    <div class="row"><label></label><span class="hint" id="sLevelInfo" style="cursor:pointer" title="Click to set grade and floor number (View ▸ Levels…)"></span></div>
     <div class="row"><label for="sStoreys">Storeys</label><span><input id="sStoreys" type="number" min="1" step="1" style="width:56px"
       title="Storeys with the same floor plate as drawn, for the whole building: GBA = floor plate × storeys">
       <span class="hint">same floor plate, whole building</span></span></div>
@@ -475,7 +480,8 @@
   <h3>Levels, library, labels</h3>
   <p>Settings live in the toolbar's menus: <b>File</b>, <b>Edit</b>, <b>View</b> (units, dimensions, label contents, area library),
   <b>Tools</b> (Photo, the DISTO laser, the underlay image) and <b>Export</b> (formats and page setup). A label's text size: select it and pick
-  from the <b>Size</b> box beside the Label button (several labels selected: all of them; with the Label tool on: the next ones too). <b>Show</b> picks one level: the others are hidden, new areas go on that level, and SVG/PNG/Print export just that level.
+  from the <b>Size</b> box beside the Label button (several labels selected: all of them; with the Label tool on: the next ones too). <b>Show</b> picks one level: the others are hidden, new areas go on that level, and SVG/PNG/Print export just that level. <b>View ▸ Levels…</b> sets each level's grade (above, below or partly below) and floor number (main floor = above, 1; basement = below, 1); until set they're guessed from the name, shown under the Level box of a selected area. Levels list in that order.</p>
+  <p><b>Checks.</b> Counted areas on the same page, building and level mustn't overlap: the overlap would be counted twice. A room drawn inside another area is <b>Display only</b> (or <b>Shown on its own</b>); a stairwell is <b>Negative</b>; each must lie wholly inside one counted area. A mezzanine or floor above goes on its own level. Anything that breaks these, and any level whose grade isn't known, is listed under <b>Checks</b> below the area calculations: click one to select the areas.
   <b>Library…</b> edits the area categories (code, label, counts toward building area, default factor, fill). <b>Label</b> chooses
   what each area's label shows. <b>Interior / fence line</b> is a category for lines that aren't measured; an open line (<code>E</code>)
   becomes one. With the <b>Label</b> tool on, a text box beside its button lets each click place that text. <b>Grid snap</b> (View menu)
@@ -530,6 +536,15 @@
     <button id="libReset">Reset to built-in</button>
     <button id="libClose">Close</button>
   </div>
+</div>
+<div id="levelsDlg" hidden>
+  <h2 style="margin-top:0">Levels</h2>
+  <p class="hint">Each level is above, below or partly below grade, with a floor number counted up from 1 above grade and down from 1
+  below grade: main floor = above grade, 1; second floor = above grade, 2; basement = below grade, 1. A mezzanine is its own level,
+  above grade, on the floor number it stands on. Until set here, both are guessed from the level's name. They order the levels
+  and go into <code>areas.json</code>.</p>
+  <table id="levelsTable"></table>
+  <div class="btns"><button id="levelsClose">Close</button></div>
 </div>
 <datalist id="groupList"></datalist>
 <datalist id="labelList"></datalist>
@@ -632,7 +647,7 @@ const FT_TO_M = 0.3048;
 const EPS = 1e-6;
 // Shown in the toolbar, in Help, at the foot of every exported page and in
 // saved files, so a shared copy can be told apart. Bump with each release.
-const APP_VERSION = "1.8", APP_DATE = "2026-12-03";
+const APP_VERSION = "1.9", APP_DATE = "2026-12-09";
 const AUTOSAVE_KEY = "jks-sketch-autosave-v1";
 // Besides the current sketch, the last few sketches are kept in the browser so
 // starting a new one (or a mistake) can't lose unsaved work: Recover lists them.
@@ -661,6 +676,8 @@ function emptySketch() {
     show: { code: false, name: true, area: true, info: true },
     // Storeys sharing the drawn floor plate, by building: { "Building 1": 3 }.
     storeys: {},
+    // Grade and floor number by level name: { "Main": { grade: "above", seq: 1 } }. Unset levels are guessed.
+    levels: {},
   };
 }
 let S = null;
@@ -1437,6 +1454,7 @@ function afterLoad() {
   if (!S.uid) S.uid = newUid();
   if (!Array.isArray(S.dimlines)) S.dimlines = [];
   if (!S.storeys || typeof S.storeys !== "object") S.storeys = {};
+  if (!S.levels || typeof S.levels !== "object") S.levels = {};
   setCats(S.cats || defaultCats());
   ensurePages();
   picks = picks.filter(p => listOf(p.kind).some(x => x.id === p.id));
@@ -1490,6 +1508,137 @@ const visDimlines = () => S.dimlines.filter(visible);
 function levelsInUse() {
   return [...new Set(S.areas.filter(a => a.category !== "site").map(a => (a.level || "").trim()).filter(Boolean))];
 }
+// ---------------------------------------------------------------- levels: grade and floor number
+// Every level has a grade (above, below or partly below ground) and a floor
+// number, counted up from 1 above grade and down from 1 below grade: main floor
+// above/1, second floor above/2, basement below/1. sketchie.json needs both.
+// Set in View ▸ Levels… (S.levels, by level name); until then they're guessed
+// from the name, then from the categories drawn on the level.
+const GRADES = { above: "Above grade", below: "Below grade", partially_below: "Partly below grade" };
+const ORDINALS = { first: 1, ground: 1, main: 1, second: 2, upper: 2, third: 3, fourth: 4, fifth: 5, sixth: 6,
+  seventh: 7, eighth: 8, ninth: 9, tenth: 10 };
+function guessLevelFromName(name) {
+  const s = (name || "").toLowerCase(), m = s.match(/(\d+)/), num = m ? +m[1] : 0;
+  if (/walk-?out|partial|semi|half/.test(s)) return { grade: "partially_below", seq: num || 1 };
+  if (/sub-?basement/.test(s)) return { grade: "below", seq: num || 2 };
+  if (/bas(e)?ment|bsmt|cellar|lower|below|underground|parkade|\bp\d|\bb\d/.test(s)) return { grade: "below", seq: num || 1 };
+  if (num) return { grade: "above", seq: num };
+  for (const [w, n] of Object.entries(ORDINALS)) if (new RegExp("\\b" + w + "\\b").test(s)) return { grade: "above", seq: n };
+  if (/mezz/.test(s)) return { grade: "above", seq: 1 };
+  return null;
+}
+function guessLevelFromCats(name) {
+  const on = S.areas.filter(a => (a.level || "").trim() === name && a.category !== "site" && !isSiteImp(a) && a.category !== "line");
+  if (!on.length) return null;
+  if (on.every(a => a.category === "basement")) return { grade: "below", seq: 1 };
+  for (const a of on) { const m = /^GLA(\d+)$/.exec((CAT[a.category] || {}).code || ""); if (m) return { grade: "above", seq: +m[1] }; }
+  return null;
+}
+// { grade, seq } plus how it was found: set (by hand), guessed, or unknown (above/1 assumed).
+function levelInfo(name) {
+  name = (name || "").trim();
+  const v = (S.levels || {})[name];
+  if (v && GRADES[v.grade] && v.seq >= 1) return { grade: v.grade, seq: v.seq, how: "set" };
+  const g = guessLevelFromName(name) || guessLevelFromCats(name);
+  return g ? { ...g, how: "guessed" } : { grade: "above", seq: 1, how: "unknown" };
+}
+// Bottom to top: below/2, below/1, partly below/1, above/1, above/2…
+function levelKey(name) { const l = levelInfo(name); return l.grade === "above" ? l.seq : l.grade === "below" ? -l.seq : 0.5 - l.seq; }
+const levelCmp = (x, y) => levelKey(x || "") - levelKey(y || "") || (x || "").localeCompare(y || "");
+function levelText(name) {
+  const l = levelInfo(name);
+  return `${GRADES[l.grade].toLowerCase()}, floor ${l.seq}` + (l.how === "guessed" ? " (guessed)" : l.how === "unknown" ? " (not set)" : "");
+}
+
+// ---------------------------------------------------------------- overlap check
+// Areas that count, on the same page, building and level, must not overlap: a
+// floor's area is the sum of its parts, so an overlap counts that floor twice.
+// A room drawn inside another area is "Display only" or "Shown on its own", and
+// a stairwell or atrium is "Negative"; each must lie wholly inside one counted
+// area, its parent (`within` in sketchie.json). Overlaps are found by sampling
+// a grid, so the sizes given are approximate.
+const isFloorArea = a => isCalc(a) && a.category !== "site" && !isSiteImp(a);
+const isPart = a => !inTotals(a) || !!a.negative;
+const CHECK_GRID = 80;
+// Area inside both outlines, sampled over the overlap of their boxes.
+function overlapArea(g, h) {
+  const x0 = Math.max(g.b.x0, h.b.x0), x1 = Math.min(g.b.x1, h.b.x1), y0 = Math.max(g.b.y0, h.b.y0), y1 = Math.min(g.b.y1, h.b.y1);
+  if (x1 - x0 < ON || y1 - y0 < ON) return 0;
+  const st = Math.max(x1 - x0, y1 - y0) / CHECK_GRID;
+  let c = 0;
+  for (let x = x0 + st / 2; x < x1; x += st) for (let y = y0 + st / 2; y < y1; y += st)
+    if (pointInPoly([x, y], g.p) && pointInPoly([x, y], h.p)) c++;
+  return c * st * st;
+}
+// Share of part g lying inside h, sampled over g's own box.
+function shareInside(g, h) {
+  if (g.b.x0 > h.b.x1 || g.b.x1 < h.b.x0 || g.b.y0 > h.b.y1 || g.b.y1 < h.b.y0) return 0;
+  const st = Math.max(g.b.x1 - g.b.x0, g.b.y1 - g.b.y0) / CHECK_GRID;
+  let n = 0, c = 0;
+  for (let x = g.b.x0 + st / 2; x < g.b.x1; x += st) for (let y = g.b.y0 + st / 2; y < g.b.y1; y += st)
+    if (pointInPoly([x, y], g.p)) { n++; if (pointInPoly([x, y], h.p)) c++; }
+  return n ? c / n : 0;
+}
+// { issues: [{ msg, ids }], parent: Map(part area -> the counted area it lies in) }
+function levelChecks() {
+  const issues = [], parent = new Map(), sets = new Map();
+  for (const a of S.areas) if (isFloorArea(a)) {
+    const k = [pageOf(a), (a.building || "").trim(), (a.level || "").trim()].join("\n");
+    if (!sets.has(k)) sets.set(k, []);
+    const p = outline(a);
+    sets.get(k).push({ a, p, b: bbox(p), A: areaOf(a) });
+  }
+  const minA = S.units === "m" ? 0.1 : 1;
+  for (const list of sets.values()) {
+    const where = [list[0].a.building, list[0].a.level].filter(Boolean).join(", ") || "the same level";
+    const counted = list.filter(g => !isPart(g.a)), parts = list.filter(g => isPart(g.a));
+    for (let i = 0; i < counted.length; i++) for (let j = i + 1; j < counted.length; j++) {
+      const g = counted[i], h = counted[j], ov = overlapArea(g, h);
+      if (ov > Math.max(minA, 0.01 * Math.min(g.A, h.A))) issues.push({ ids: [g.a.id, h.a.id],
+        msg: `${g.a.name} and ${h.a.name} overlap by about ${fmtArea(ov)} (${where}), so that floor is counted twice. ` +
+          `If one is a room inside the other, set its Totals to Display only; if it's a mezzanine or a floor above, give it its own level.` });
+    }
+    for (const g of parts) {
+      let best = null, bestShare = 0, any = 0;
+      for (const h of counted) { const s = shareInside(g, h); any += s; if (s > bestShare) { bestShare = s; best = h; } }
+      const kind = g.a.negative ? "deducts" : COUNT_MODES[countOf(g.a)].toLowerCase();
+      if (best && bestShare >= 0.98) parent.set(g.a, best.a);
+      else if (any > 0.02) issues.push({ ids: [g.a.id, ...(best ? [best.a.id] : [])],
+        msg: `${g.a.name} (${kind}) runs past ${best ? best.a.name : "the area it sits in"} (${where}): it should lie wholly inside one counted area.` });
+      else if (g.a.negative) issues.push({ ids: [g.a.id],
+        msg: `${g.a.name} deducts, but isn't inside any counted area on ${where}: it takes away from nothing that's there.` });
+    }
+  }
+  for (const l of levelsInUse()) if (levelInfo(l).how === "unknown")
+    issues.push({ ids: [], msg: `Level “${l}”: grade and floor number not known (above grade, floor 1 assumed). Set them in View ▸ Levels…` });
+  return { issues, parent };
+}
+
+// ---------------------------------------------------------------- Levels dialog
+function renderLevels() {
+  const lv = levelsInUse().sort(levelCmp), n = l => S.areas.filter(a => (a.level || "").trim() === l).length;
+  let h = `<tr><th>Level</th><th>Grade</th><th title="Counted up from 1 above grade, down from 1 below grade">Floor no.</th><th>Areas</th><th></th></tr>`;
+  for (const l of lv) {
+    const v = levelInfo(l);
+    h += `<tr data-l="${esc(l)}"><td>${esc(l)}</td>` +
+      `<td><select data-f="grade">${Object.entries(GRADES).map(([k, t]) => `<option value="${k}"${k === v.grade ? " selected" : ""}>${t}</option>`).join("")}</select></td>` +
+      `<td><input type="number" data-f="seq" min="1" step="1" value="${v.seq}"></td><td class="n">${n(l)}</td>` +
+      `<td class="hint">${v.how === "set" ? "" : v.how === "guessed" ? "guessed: check it" : "⚠ not known: set it"}</td></tr>`;
+  }
+  $("levelsTable").innerHTML = lv.length ? h : `<tr><td class="hint">No levels yet: give areas a level under Next area or Selected.</td></tr>`;
+}
+$("bLevels").onclick = () => { renderLevels(); $("levelsDlg").hidden = false; };
+$("levelsClose").onclick = () => { $("levelsDlg").hidden = true; cmd.focus(); };
+$("levelsTable").addEventListener("change", e => {
+  const f = e.target.dataset.f, tr = e.target.closest("tr[data-l]");
+  if (!f || !tr) return;
+  pushHistory();
+  const l = tr.dataset.l, v = levelInfo(l), row = { grade: v.grade, seq: v.seq };
+  if (f === "grade") row.grade = e.target.value;
+  else row.seq = Math.max(1, Math.round(parseFloat(e.target.value) || 1));
+  S.levels[l] = row;
+  commit(); renderLevels();
+});
 function hitTest(w) {
   const tol = 6 / view.zoom, areas = visAreas().reverse();
   // A dimension: clicking one hides or shows it (screen-space test).
@@ -2554,6 +2703,7 @@ function renderPanel() {
     if (document.activeElement !== $("sName")) $("sName").value = it.name;
     if (document.activeElement !== $("sBuilding")) $("sBuilding").value = it.building;
     if (document.activeElement !== $("sLevel")) $("sLevel").value = it.level;
+    $("sLevelInfo").textContent = it.category === "site" || isSiteImp(it) || !(it.level || "").trim() ? "" : levelText(it.level);
     if (document.activeElement !== $("sStoreys")) $("sStoreys").value = storeysOf(it.building);
     $("sStoreys").disabled = it.category === "site" || isSiteImp(it);
     if (document.activeElement !== $("sGroup")) $("sGroup").value = it.group || "";
@@ -2580,12 +2730,12 @@ function renderPanel() {
   }
   const rows = [...S.areas].sort((a, b) =>
     (a.category === "site") - (b.category === "site") || (a.building || "").localeCompare(b.building || "") ||
-    (a.level || "").localeCompare(b.level || "") || a.id - b.id);
+    levelCmp(a.level, b.level) || a.id - b.id);
   const groups = groupsOf();
   $("groupList").innerHTML = [...new Set(S.areas.map(a => (a.group || "").trim()).filter(Boolean))]
     .map(k => `<option value="${esc(k)}">`).join("");
   renderPages();
-  const lvls = levelsInUse();
+  const lvls = levelsInUse().sort(levelCmp);
   if (viewLevel && !lvls.includes(viewLevel)) lvls.push(viewLevel);
   $("viewLevel").innerHTML = `<option value="">All levels</option>` + lvls.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join("");
   $("viewLevel").value = viewLevel;
@@ -2725,6 +2875,9 @@ function renderCalcs() {
     h += node("a:grp:" + g.name, `${esc(g.name)} : ${n2(g.total)} <span class="hint">combined · perim ${n2(P)}</span>`, inner);
   }
   if (!h) { $("calcs").innerHTML = `<div class="hint">Closed areas appear here with their calculations.</div>`; return; }
+  const chk = levelChecks().issues;
+  if (chk.length) h += `<div id="calcChecks"><b>Checks</b>` + chk.map(c =>
+    `<div class="chk" data-ids="${c.ids.join(",")}" title="${c.ids.length ? "Click to select" : "View ▸ Levels…"}">⚠ ${esc(c.msg)}</div>`).join("") + `</div>`;
   h += `<div id="calcSum"><div><span>Defined areas</span><span>${S.areas.filter(isCalc).length}</span></div>`;
   const gbaBlds = t.buildings.filter(hasGba);
   for (const b of gbaBlds) {
@@ -2799,7 +2952,7 @@ function exportSvg() {
     const grps = groupsOf(), parts = !!(S.show || {}).parts;
     const list = visAreas().filter(a => isCalc(a) && (parts || !groupOf(a, grps))).sort((a, c) =>
       (a.category === "site") - (c.category === "site") || (a.building || "").localeCompare(c.building || "") ||
-      (a.level || "").localeCompare(c.level || "") || a.id - c.id);
+      levelCmp(a.level, c.level) || a.id - c.id);
     // A factored or deducted area shows its calculation in the category cell.
     const calc = a => factorOf(a) !== 1 || a.negative
       ? ` (${fmtArea(areaOf(a))} × ${a.negative ? "−" : ""}${fmtNum(factorOf(a), 2)})` : "";
@@ -3102,14 +3255,18 @@ function areasJson() {
   const both = v => ({ sq_ft: r1(toSf(v)), sq_m: r1(toM2(v)) });
   // A length in the drawing's units: { ft } or { m }.
   const len = v => S.units === "m" ? { m: Math.round(v * 100) / 100 } : { ft: Math.round(v * 100) / 100 };
-  const t = totals(), groups = groupsOf();
+  const t = totals(), groups = groupsOf(), chk = levelChecks();
+  const lvl = a => a.category === "site" || isSiteImp(a) || !(a.level || "").trim() ? null : levelInfo(a.level);
   return {
     format: "jks-sketch-areas", version: 1, generator: `JKS Sketch ${APP_VERSION} (${APP_DATE})`,
     generated: new Date().toISOString(),
     drawn_in: S.units === "m" ? "metres" : "feet",
     title: S.info.title, property: S.info.address, city: S.info.city || "", file_number: S.info.file,
     areas: S.areas.filter(isCalc).map(a => ({
-      name: a.name, building: a.building, level: a.level,
+      id: a.id, name: a.name, building: a.building, level: a.level,
+      level_grade: lvl(a) ? lvl(a).grade : null, level_floor: lvl(a) ? lvl(a).seq : null,
+      // A room, deduction or area shown on its own: the counted area it lies inside.
+      within: chk.parent.has(a) ? chk.parent.get(a).id : null,
       category: a.category, category_label: CAT[a.category].label,
       included_in_building_area: a.category !== "site" && !isSiteImp(a) && a.included && inTotals(a),
       in_footprint: footOf(a) && inTotals(a), site_improvement: isSiteImp(a),
@@ -3165,6 +3322,10 @@ function areasJson() {
     // Areas shown on their own: sized, but not added into any total above.
     shown_on_their_own: t.own.map(o => ({ name: o.name, building: o.building, area: both(o.area) })),
     site_coverage_pct: t.coverage === null ? null : Math.round(t.coverage * 1000) / 10,
+    // Grade (above, below, partially_below) and floor number of each level; "set" by hand or "guessed".
+    levels: levelsInUse().sort(levelCmp).map(l => { const v = levelInfo(l); return { name: l, grade: v.grade, floor: v.seq, source: v.how }; }),
+    // Overlapping areas, parts outside their parent, levels not set: see the Checks list.
+    checks: chk.issues.map(c => c.msg),
   };
 }
 // Saved and exported files are named "Sketch" ("Sketch-26109175" with a file number).
@@ -4113,6 +4274,16 @@ $("summary").addEventListener("click", e => {
 });
 // Toggle by hand rather than letting <details> do it, so the state survives the rebuild.
 $("calcs").addEventListener("click", e => {
+  const c = e.target.closest(".chk");
+  if (c) {
+    const ids = c.dataset.ids ? c.dataset.ids.split(",").map(Number) : [];
+    if (!ids.length) { renderLevels(); $("levelsDlg").hidden = false; return; }
+    const first = S.areas.find(a => a.id === ids[0]);
+    if (first) { curPage = pageOf(first); if (viewLevel && (first.level || "") !== viewLevel) viewLevel = ""; }
+    setSel({ kind: "area", id: ids[0] });
+    for (const id of ids.slice(1)) picks.push({ kind: "area", id });
+    renderPanel(); render(); return;
+  }
   const s = e.target.closest("summary"); if (!s) return;
   e.preventDefault();
   const k = s.parentElement.dataset.k;
@@ -4300,10 +4471,12 @@ async function copyPageImage() {
   } catch (err) { status("Couldn't copy: " + err.message, "bad"); }
 }
 $("bClip").onclick = copyPageImage;
-$("bAreas").onclick = () => {
+$("bAreas").onclick = async () => {
   if (!needAreas()) return;
-  saveFile(baseName() + " areas.json", new Blob([JSON.stringify(areasJson(), null, 2)], { type: "application/json" }),
+  const d = areasJson();
+  const ok = await saveFile(baseName() + " areas.json", new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }),
     "Areas", "application/json", ".json");
+  if (ok && d.checks.length) status(`⚠ Saved with ${d.checks.length} check${d.checks.length > 1 ? "s" : ""} open (overlaps or levels): see Checks under the area calculations.`, "bad");
 };
 $("bWork").onclick = async () => {
   if (!needAreas()) return;
@@ -4550,6 +4723,7 @@ function renderLib() {
   $("libTable").innerHTML = h;
 }
 $("bLib").onclick = () => { renderLib(); $("lib").hidden = false; };
+$("sLevelInfo").onclick = () => { renderLevels(); $("levelsDlg").hidden = false; };
 $("libClose").onclick = () => { $("lib").hidden = true; cmd.focus(); };
 $("libTable").addEventListener("change", e => {
   const f = e.target.dataset.f, tr = e.target.closest("tr[data-i]");

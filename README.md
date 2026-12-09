@@ -1,6 +1,6 @@
 # JKS Sketch
 
-Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.8 on a real job sketch | Blocked: none | Updated: 2026-12-03
+Status: Active | Next: connect a real DISTO and measure a known length; try 1.1 to 1.9 on a real job sketch | Blocked: none | Updated: 2026-12-09
 
 Re-enters a hand-drawn field sketch as a clean, dimensioned plan with computed
 areas. One self-contained file, `sketch.html`: open it in Edge or Chrome
@@ -25,7 +25,7 @@ load, calibrate, move, opacity, rotation, remove); *Export* (SVG, PNG, JPG,
 areas.json, and page setup: paper, orientation, scale, smallest text, image
 dpi, area table); *Print*; Help.
 
-**Version.** The version (now 1.8, 2026-12-03) shows next to the name, in
+**Version.** The version (now 1.9, 2026-12-09) shows next to the name, in
 Help, at the foot of every exported page, in saved sketches (`saved_with`)
 and in `areas.json` (`generator`), so a shared copy can be told apart. It's
 `APP_VERSION` near the top of the script; bump it with each release.
@@ -130,6 +130,32 @@ level, and SVG, PNG and Print export just that level (the title and file name
 say which, and the table gives that level's area and the building's total). To
 start an upper floor from the main floor: select the main floor, Ctrl+C, show
 the upper level, Ctrl+V. The copy lands in place on that level.
+
+**Grade and floor number.** Every level is above, below or partly below grade,
+with a floor number counted up from 1 above grade and down from 1 below grade
+(main floor: above, 1; second floor: above, 2; basement: below, 1). *View ▸
+Levels…* sets them, saved with the sketch. Until set they're guessed from the
+level's name (Main, Second, Upper, Basement, Lower, Walkout, Level 3, GLA2…),
+then from the categories on it; the guess shows under *Level* when an area is
+selected (click it to open Levels). Levels are listed bottom to top in that
+order, and `areas.json` gives each area `level_grade` and `level_floor`, plus a
+`levels` list with `source` (`set` or `guessed`). These follow the
+[sketchie.json](https://github.com/AppraisalCraft/sketchie) level model
+(`grade`, `sequence`). A mezzanine is its own level, above grade, on the
+floor number it stands on.
+
+**Checks: no overlaps.** On the same page, building and level, areas that
+count must not overlap: a floor's area is the sum of its parts, and an overlap
+would be counted twice. A room drawn inside another area is *Display only* (or
+*Shown on its own*) and a stairwell or atrium is *Negative*; each must lie
+wholly inside one counted area, its parent (`within` in `areas.json`, by `id`).
+A mezzanine or a floor above goes on its own level, not on top of the floor
+below. Anything that breaks these, and any level whose grade can't be guessed,
+is listed under **Checks** below the area calculations (click one to select
+the areas), and `areas.json` carries the list as `checks`. Saving areas.json
+with checks open says so in the status bar. Overlaps are found by sampling,
+so the sizes given are approximate (to about 1%). Site areas and site
+improvements (paving, landscaping) aren't checked.
 
 **Area library.** *View ▸ Area library…* edits the categories: code (GLA1, GAR…), label,
 counts toward building area, default factor, fill. Changes belong to this
