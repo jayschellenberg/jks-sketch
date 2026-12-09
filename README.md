@@ -162,7 +162,13 @@ from its areas that are in the totals: the summary under the calculations
 gives its building-area figure (and, where some of its areas don't count
 toward building area, its whole counted area as well). `areas.json` gives each
 area its `unit` and adds `units`: area, building area, by level, buildings and
-area ids. Leave *Unit* blank for areas that belong to no unit (common areas
+area ids. On printed pages and image exports, the area table gives each area's
+unit after its building and level (rows sorted by unit within a level), then
+a bold **unit total** for every unit drawn on the page, from all its areas on
+every level and page; with one level shown, also that unit's area on the
+level. Where some of a unit's areas don't count toward building area, the
+total is its building area and an **all counted areas** row follows. The
+totals strip (the default under the plan) lists each unit's building area. Leave *Unit* blank for areas that belong to no unit (common areas
 can be their own unit, e.g. `Common`). Use it to reconcile the sketch against
 a rent roll or unit mix.
 

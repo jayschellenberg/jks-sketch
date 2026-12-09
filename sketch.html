@@ -498,8 +498,8 @@
   <p>Areas drawn later sit on top. To put one over another, select it and press <b>Bring to front</b> under Selected
   (<b>Send to back</b> puts it underneath). A site is always drawn under everything.</p>
   <h3>Units, attributes, saving</h3>
-  <p><b>Unit</b> (Next area, Selected) puts an area in a suite or dwelling unit; each unit gets its own total under the calculations and in
-  <code>areas.json</code>. <b>+ Attribute</b> under Selected adds name / value notes to an area (Construction: steel frame) for the workfile.
+  <p><b>Unit</b> (Next area, Selected) puts an area in a suite or dwelling unit; each unit gets its own total under the calculations, in
+  the printed area table and totals strip, and in <code>areas.json</code>. <b>+ Attribute</b> under Selected adds name / value notes to an area (Construction: steel frame) for the workfile.
   The pill next to <b>Save</b> says whether everything on screen is in the last file saved or opened. Drop a <code>.sketch.json</code> on the
   window to open it, or an image for the underlay.</p>
   <h3>Levels, library, labels</h3>
@@ -3083,11 +3083,11 @@ function exportSvg() {
     const grps = groupsOf(), parts = !!(S.show || {}).parts;
     const list = visAreas().filter(a => isCalc(a) && (parts || !groupOf(a, grps))).sort((a, c) =>
       (a.category === "site") - (c.category === "site") || (a.building || "").localeCompare(c.building || "") ||
-      levelCmp(a.level, c.level) || a.id - c.id);
+      levelCmp(a.level, c.level) || unitOf(a).localeCompare(unitOf(c), undefined, { numeric: true }) || a.id - c.id);
     // A factored or deducted area shows its calculation in the category cell.
     const calc = a => factorOf(a) !== 1 || a.negative
       ? ` (${fmtArea(areaOf(a))} × ${a.negative ? "−" : ""}${fmtNum(factorOf(a), 2)})` : "";
-    for (const a of list) rows.push([a.name, a.category === "site" ? "Site" : [a.building, a.level].filter(Boolean).join(" — "),
+    for (const a of list) rows.push([a.name, a.category === "site" ? "Site" : [a.building, a.level, unitOf(a)].filter(Boolean).join(" — "),
       CAT[a.category].label + calc(a), countOf(a) === "display" ? "—" : fmtArea(netAreaOf(a)),
       countOf(a) ? COUNT_MODES[countOf(a)].toLowerCase() : a.included && a.category !== "site" ? "yes" : "", false,
       [a.yearBuilt ? `Built ${a.yearBuilt}` : "", fmtCeilings(a) ? `Ceiling ${fmtCeilings(a)}` : "", STORAGE[storageOf(a)].short,
@@ -3100,6 +3100,16 @@ function exportSvg() {
     // Totals cover the whole property, so with several pages (or one level shown) they say so.
     const all = [viewLevel ? "all levels" : "", S.pages.length > 1 ? "all pages" : ""].filter(Boolean).join(", ");
     const scope = all ? ` (${all})` : "";
+    // Unit subtotals: each suite or dwelling unit with an area on this page, from
+    // all its areas (every level and page), as building area; with the whole
+    // counted area too where some of its areas don't count toward building area.
+    for (const ut of unitTotals()) {
+      if (!ut.areas.some(visible)) continue;   // only units drawn on the page (and level) shown
+      if (viewLevel && ut.by_level[viewLevel] !== undefined && Object.keys(ut.by_level).length > 1)
+        rows.push([`${ut.unit} — ${viewLevel} area`, "", "", fmtArea(ut.by_level[viewLevel]), "", true]);
+      rows.push([`${ut.unit} — unit total${ut.building_area !== ut.total ? " (bldg area)" : ""}${scope}`, "", "", fmtArea(ut.building_area), "", true]);
+      if (ut.building_area !== ut.total) rows.push([`${ut.unit} — all counted areas${scope}`, "", "", fmtArea(ut.total), "", true]);
+    }
     for (const bt of t.buildings.filter(hasGba)) {
       if (viewLevel && bt.by_level[viewLevel] !== undefined)
         rows.push([`${bt.building} — ${viewLevel} area`, "", "", fmtArea(bt.by_level[viewLevel]), "", true]);
@@ -3278,6 +3288,7 @@ function totalsItems(t) {
     if (b.covered) items.push({ l: `${pre(b)}Covered`, v: fmtArea(b.covered) });
   }
   for (const a of notInGba()) items.push({ l: a.name, v: fmtArea(netAreaOf(a)) });
+  for (const ut of unitTotals()) items.push({ l: ut.unit, v: fmtArea(ut.building_area) });
   if (many) items.push({ l: "Total GBA", v: fmtArea(blds.reduce((s, b) => s + b.gba, 0)) });
   const gbas = new Set(t.buildings.map(b => Math.round(b.building_area)));
   for (const g of groupsOf().values()) if (!gbas.has(Math.round(g.total))) items.push({ l: g.name, v: fmtArea(g.total) });
